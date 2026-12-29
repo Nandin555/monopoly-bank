@@ -35,7 +35,7 @@ jobs:
         if: always()
         with:
           name: quartier-v2-chromium-screenshots
-          path: /tmp/quartier-v2-*.png
+          path: /tmp/quartier-v*-*.png
           if-no-files-found: ignore
 
   webkit:
@@ -57,5 +57,5 @@ jobs:
         if: always()
         with:
           name: quartier-v2-webkit-screenshots
-          path: /tmp/quartier-v2-*.png
+          path: /tmp/quartier-v*-*.png
           if-no-files-found: ignore
