@@ -65,6 +65,36 @@ async function money(prev,next,c){
  }
 }
 async function card(board,next,c){if(next.phase!=='card'||!next.card||!c.enabled||!c.effects)return;const deck=board.querySelector('[data-deck-art="'+next.card.deck+'"]');const overlay=document.getElementById('effectsLayer');if(!deck||!overlay)return;const r=deck.getBoundingClientRect(),card=document.createElement('div');card.className='flying-card '+next.card.deck;card.style.left=(r.left+r.width/2)+'px';card.style.top=(r.top+r.height/2)+'px';card.textContent=next.card.deck==='event'?'STADTLEBEN':'STADTPOST';overlay.append(card);await c.animate(card,[{transform:'translate(-50%,-50%) scale(.5) rotateY(0deg)',opacity:0},{transform:'translate(-50%,-70%) scale(1.2) rotateY(180deg)',opacity:1,offset:.6},{transform:'translate(-50%,-100%) scale(.5) rotateY(360deg)',opacity:0}],520);card.remove();}
-async function buildings(board,prev,next,c){if(!c.enabled)return;const changed=Object.keys(next.properties).filter(id=>prev.properties[id]?.buildings!==next.properties[id]?.buildings||prev.properties[id]?.owner!==next.properties[id]?.owner||prev.properties[id]?.mortgaged!==next.properties[id]?.mortgaged);if(!changed.length)return;root.CityBoard.render(board,next);await Promise.all(changed.slice(0,6).map(id=>{const tile=board.querySelector('[data-field="'+id+'"]');return c.animate(tile?.querySelector('.tile-marks'),[{opacity:.2,transform:'translateY(-6px)'},{opacity:1,transform:'translateY(0)'}],310);}));}
+async function buildings(board,prev,next,c){
+ if(!c.enabled||c.cancelled)return;
+ const changed=Object.keys(next.properties).filter(id=>prev.properties[id]?.buildings!==next.properties[id]?.buildings||prev.properties[id]?.owner!==next.properties[id]?.owner||prev.properties[id]?.mortgaged!==next.properties[id]?.mortgaged);
+ if(!changed.length)return;
+ const jobs=[],svg=board.querySelector('.board-effects'),overlay=document.getElementById('effectsLayer');
+ // Preserve only the old miniature building shapes during a sale; the real marks are patched below.
+ for(const id of changed){
+  const old=prev.properties[id],now=next.properties[id],tile=board.querySelector('[data-field="'+id+'"]');
+  if(svg&&tile&&old.buildings>now.buildings){
+   const oldMarks=Array.from(tile.querySelectorAll('.building-mark'));
+   const ghost=document.createElementNS('http://www.w3.org/2000/svg','g');
+   ghost.setAttribute('transform',tile.getAttribute('transform'));
+   const paint=document.createElementNS('http://www.w3.org/2000/svg','g');
+   for(const shape of old.buildings===5?oldMarks:oldMarks.slice(now.buildings))paint.append(shape.cloneNode(true));
+   ghost.append(paint);svg.append(ghost);
+   jobs.push(c.animate(paint,[{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(-9px)'}],300).finally(()=>ghost.remove()));
+  }
+ }
+ root.CityBoard.render(board,next);
+ for(const id of changed.slice(0,6)){
+  const old=prev.properties[id],now=next.properties[id],tile=board.querySelector('[data-field="'+id+'"]');
+  if(now.buildings>old.buildings){for(const mark of tile.querySelectorAll('.building-mark'))jobs.push(c.animate(mark,[{opacity:0},{opacity:1}],300));}
+  else if(old.owner!==now.owner||old.mortgaged!==now.mortgaged)jobs.push(c.animate(tile?.querySelector('.tile-marks'),[{opacity:.2},{opacity:1}],280));
+  if(old.owner&&now.owner&&old.owner!==now.owner&&overlay&&c.effects){
+   const a=middle(endpoint(old.owner)),b=middle(endpoint(now.owner));if(!a||!b)continue;
+   const card=document.createElement('div');card.className='flying-card property-transfer';card.textContent=root.CityData.board[id].name;card.style.left=a.x+'px';card.style.top=a.y+'px';overlay.append(card);
+   jobs.push(c.animate(card,[{transform:'translate(-50%,-50%) rotate(-8deg) scale(.75)',opacity:0},{transform:'translate('+((b.x-a.x)*.5)+'px,'+((b.y-a.y)*.5-26)+'px) rotate(5deg)',opacity:1,offset:.5},{transform:'translate('+(b.x-a.x)+'px,'+(b.y-a.y)+'px) scale(.6)',opacity:0}],450).finally(()=>card.remove()));
+  }
+ }
+ await Promise.all(jobs);
+}
 root.CityMotion={AnimationController,movement,money,card,buildings,newTransactions};
 })(window);

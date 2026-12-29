@@ -232,3 +232,9 @@ input[type=checkbox]{min-height:18px}
  .board-bottom{font-size:9px;gap:5px}
 }
 @media(prefers-reduced-motion:reduce){*,*::after,*::before{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* User-selected motion policy applies to CSS effects as well as the JS controller. */
+:root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+:root[data-motion="fast"] .card-reveal{animation-duration:.24s}
+:root[data-motion="slow"] .card-reveal{animation-duration:.59s}
+.flying-card.property-transfer{background:linear-gradient(130deg,#e9d9a8,#cfa66d);color:#293d35;border-color:#866c3c;width:116px;font-size:12px;text-transform:none}
