@@ -138,3 +138,48 @@ test('cash parking deposit, payout and undo preserve tracked banknote stock',()=
  const paid=B.transact(next,{type:'potOut',from:'pot',to:'cash',notes});assert.equal(paid.pot,0);assert.deepEqual(paid.stock,s.stock);
  assert.deepEqual(B.undo(paid).stock,next.stock);assert.equal(B.undo(paid).pot,75);assert.ok(B.validState(paid));
 });
+
+const land=(over={})=>({type:'propertyRegister',id:'land1',name:'Testgrundstück',owner:'p1',price:200,mortgage:100,interest:10,houseCost:50,hotelCost:50,houses:0,hotel:false,mortgaged:false,...over});
+const landAction=(s,type,over={})=>B.transact(s,{type,id:'land1',...over});
+test('register existing property without charging; purchase charges; registration is undoable',()=>{
+ const s=standard(),a=B.transact(s,land());assert.deepEqual(balances(a),balances(s));assert.equal(a.properties[0].owner,'p1');assert.equal(a.history.at(-1).amount,0);assert.ok(B.validState(a));assert.deepEqual(B.undo(a).properties,[]);
+ const b=B.transact(s,land({type:'propertyBuy'}));assert.equal(b.players[0].balance,1300);assert.equal(b.properties.length,1);assert.equal(B.undo(b).players[0].balance,1500);
+ assert.throws(()=>B.transact(a,land({id:'duplicate'})),/bereits erfasst/);
+});
+test('mortgage and release with interest, exact accounting and undo',()=>{
+ const s=B.transact(standard(),land({mortgage:101}));const m=landAction(s,'propertyMortgage');assert.equal(m.players[0].balance,1601);assert.equal(m.properties[0].mortgaged,true);assert.equal(B.releaseCost(m.properties[0]),112);
+ assert.throws(()=>landAction(m,'propertyMortgage'),/schon verpfändet/);assert.throws(()=>landAction(m,'houseBuy'),/kein Haus/);
+ const r=landAction(m,'propertyRelease');assert.equal(r.players[0].balance,1489);assert.equal(r.properties[0].mortgaged,false);assert.equal(B.undo(r).properties[0].mortgaged,true);assert.equal(B.undo(r).players[0].balance,1601);assert.ok(B.validState(r));
+});
+test('mortgage release fails atomically without sufficient funds',()=>{
+ const m=B.transact(standard(),land({mortgaged:true,mortgage:2000}));const before=JSON.stringify(m);assert.throws(()=>landAction(m,'propertyRelease'),/Kontoguthaben/);assert.equal(JSON.stringify(m),before);
+});
+test('house and hotel construction, downgrade, complete sale and undo',()=>{
+ let s=B.transact(standard(),land());for(let i=0;i<4;i++)s=landAction(s,'houseBuy');assert.equal(s.players[0].balance,1300);assert.equal(s.properties[0].houses,4);
+ assert.throws(()=>landAction(s,'houseBuy'));assert.throws(()=>landAction(s,'propertyMortgage'),/Gebäude/);
+ const hotel=landAction(s,'hotelBuy');assert.equal(hotel.players[0].balance,1250);assert.equal(hotel.properties[0].hotel,true);
+ const downgrade=landAction(hotel,'hotelSell');assert.equal(downgrade.players[0].balance,1275);assert.equal(downgrade.properties[0].houses,4);
+ const one=landAction(downgrade,'houseSell');assert.equal(one.players[0].balance,1300);assert.equal(one.properties[0].houses,3);
+ const all=landAction(hotel,'buildingsSell');assert.equal(all.players[0].balance,1375);assert.equal(all.properties[0].hotel,false);assert.equal(all.properties[0].houses,0);assert.deepEqual(B.undo(all).properties,hotel.properties);
+});
+test('trade charges buyer and credits seller; owner and balances undo together',()=>{
+ const s=B.transact(standard(),land()),t=landAction(s,'propertyTrade',{buyer:'p3',amount:475});
+ assert.deepEqual(balances(t),[1975,1500,1025,1500]);assert.equal(t.properties[0].owner,'p3');assert.equal(t.history.at(-1).amount,475);assert.ok(B.validState(t));
+ const u=B.undo(t);assert.deepEqual(balances(u),balances(s));assert.equal(u.properties[0].owner,'p1');
+ for(const buyer of ['p1','invalid'])assert.throws(()=>landAction(s,'propertyTrade',{buyer,amount:100}));
+ assert.throws(()=>landAction(s,'propertyTrade',{buyer:'p2',amount:1501}),/Kontoguthaben/);
+ assert.throws(()=>landAction(landAction(s,'propertyMortgage'),'propertyTrade',{buyer:'p2',amount:20}),/Pfand/);
+ assert.throws(()=>landAction(landAction(s,'houseBuy'),'propertyTrade',{buyer:'p2',amount:20}),/Gebäude/);
+});
+test('existing hotel or mortgage can be recorded; invalid property data rejected',()=>{
+ const s=standard();for(const bad of [{name:''},{price:-1},{interest:101},{mortgage:1.5},{houses:5},{hotel:true,houses:2},{mortgaged:true,houses:1},{owner:'bank'},{mortgage:Number.MAX_SAFE_INTEGER}])assert.throws(()=>B.transact(s,land(bad)));
+ assert.equal(B.transact(s,land({hotel:true})).properties[0].hotel,true);
+ assert.equal(B.transact(s,land({mortgaged:true})).properties[0].mortgaged,true);
+});
+test('property history coexists with legacy transfers and migration and resets only on new game',()=>{
+ let old=tx(standard(),'transfer','p1','p2',475);delete old.properties;
+ let s=B.migrate(old);assert.deepEqual(s.properties,[]);assert.deepEqual(s.history,old.history);
+ s=B.transact(s,land());s=landAction(s,'propertyMortgage');const saved=B.migrate(JSON.parse(JSON.stringify(s)));assert.deepEqual(saved,s);assert.ok(B.validState(saved));
+ let u=B.undo(saved);u=B.undo(u);u=B.undo(u);assert.deepEqual(balances(u),[1500,1500,1500,1500]);assert.deepEqual(u.properties,[]);assert.ok(u.history.every(e=>e.undone));
+ assert.deepEqual(standard().properties,[]);
+});
