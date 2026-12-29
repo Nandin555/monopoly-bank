@@ -1,5 +1,5 @@
-const CACHE='spielbank-quartier-v1';
-const urls=['./','./index.html','./style.css?v=5','./bank.js?v=5','./app.js?v=5','./city/','./city/index.html','./city/city.css?v=1','./city/data.js?v=1','./city/engine.js?v=1','./city/app.js?v=1'];
+const CACHE='spielbank-quartier-v2';
+const urls=['./','./index.html','./style.css?v=5','./bank.js?v=5','./app.js?v=5','./city/','./city/index.html','./city/city.css?v=2','./city/styles/premium.css?v=2','./city/data.js?v=1','./city/engine.js?v=1','./city/ui/art.js?v=2','./city/ui/board-view.js?v=2','./city/animation/dice.js?v=2','./city/animation/controller.js?v=2','./city/app.js?v=2'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(c=>c.addAll(urls)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('spielbank-quartier-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',event=>{

@@ -74,3 +74,9 @@ Die ursprüngliche elektronische Bank bleibt unter `./` erreichbar; der neue eig
 - Regeln über «Regeln» im Spielmenü; insbesondere unterscheiden sich die Mietstaffeln und Sonderkarten von klassischen kommerziellen Brettspielen.
 
 Tests: `node --test tests/bank.test.cjs free-parking.test.cjs tests/city.test.cjs`. Browser-Tests: HTTP-Server auf Port 8765 starten; mit installiertem Playwright und Chromium `node tests/browser.cjs && node tests/city-browser.cjs` ausführen.
+
+### QUARTIER 2.0 – Grafik und Animation
+
+Der digitale Modus unter `city/` behält den Spielmotor, die 40 Feld-IDs und das Speicherformat `quartier.digital.v1`. Neue, lokale UI-Einstellungen unter `quartier.ui.v2` steuern Theme, Tempo, Effekte und Audio. SVG-Grafiken, statische und dynamische Brett-Ebenen, CSS-3D-Würfel und ein rein visuelles Animationsmodul arbeiten mit dem bereits gespeicherten Ergebnis; sie führen keine Spieltransaktionen aus.
+
+Entwicklungstests: `node --test tests/bank.test.cjs free-parking.test.cjs tests/city.test.cjs tests/city-graphics.test.cjs`. Die GitHub-Actions-Browserprüfung führt die bestehenden Browser-Szenarien und die neuen Grafikprüfungen (36 sichtbare Würfelorientierungen, acht Bildschirmgrössen, Touch, Animation und Reload) aus. Screenshots werden als CI-Artefakt gespeichert. Die getesteten Browser-Viewports ersetzen keinen Test auf physischen iOS-Geräten.
