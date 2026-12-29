@@ -10,7 +10,10 @@ Eine eigenständige elektronische Bank für Brettspiele mit physischem Spielgeld
 4. Einzahlen, abheben oder elektronisch überweisen. Bei einem Einzahlungsbetrag werden passende Scheine vorgeschlagen; die physisch eingezahlten Scheine müssen exakt damit übereinstimmen. Alternativ können einzelne Werte gewählt werden.
 Überweisungen können mit jedem positiven, exakt darstellbaren ganzzahligen Betrag bis zum Kontoguthaben durchgeführt werden; es gibt kein spielbedingtes Überweisungslimit. Die technische Grenze ist JavaScripts grösste exakt darstellbare Ganzzahl.
 5. In „Bankkasse“ können auch direkte Zahlungen mit Papiergeld gebucht werden, ohne elektronische Kontostände zu verändern.
-6. Im Verlauf kann jeweils die letzte noch aktive Buchung inklusive Bankbestand rückgängig gemacht werden.
+6. **Spielaktionen:** Spieler auswählen und Über Los (+200), Einkommenssteuer (−200), Zusatzsteuer (−100) oder Gefängnisgebühr (−50) buchen. Abgaben landen standardmässig im freien Parkplatz (Hausregel, keine klassische Pflichtregel). Standardbeträge sind pro Spiel änderbar. Wer auf dem Parkplatz landet, erhält den gesamten Topf; danach ist er leer.
+7. **Karten & Gruppen:** flexibel von der Bank erhalten, an Bank/Parkplatz zahlen, Einzelzahlungen und Zahlungen an/von allen Mitspielern. Der eingegebene Gruppenbetrag gilt pro Mitspieler. Die Gesamtzahlung wird vor Bestätigung angezeigt und ganz oder gar nicht ausgeführt.
+8. Im Verlauf nach Spieler filtern und die letzte noch aktive Buchung beliebig oft inklusive Bankbestand, Gruppen und Parkplatz rückgängig machen. Ein neues Spiel setzt mit der Standardeinstellung alle Konten auf 1’500 zurück; die bisherigen Namen und Farben werden zur Einrichtung übernommen. Der alte Verlauf wird erst nach Bestätigung ersetzt.
+9. Direkte Papiergeldbuchungen in den Parkplatz bleiben möglich: die Scheine werden in die Bankkasse gelegt und der Wert in den Topf gebucht. Für eine Papiergeldauszahlung werden Scheine aus der Kasse verwendet. Elektronische und physische Guthaben werden getrennt geführt.
 
 Alle Spieldaten und optionale eigene Fotos bleiben lokal im Browser (localStorage). Keine Synchronisierung zwischen Geräten. Es werden keine geschützten Banknotengrafiken mitgeliefert. Neutrale Wertfelder stehen standardmässig zur Verfügung; eigene Bilder können in den Einstellungen lokal hinzugefügt werden.
 
@@ -31,10 +34,10 @@ Im lokalen Browser http://localhost:8765 öffnen.
 ## Tests
 
 ```sh
-node --test tests/bank.test.cjs
+node --test tests/bank.test.cjs free-parking.test.cjs
 ```
 
-Unit-Tests prüfen Stückelung, Einzahlung, Überweisung, Abhebung, fehlendes Guthaben, fehlende Scheine, Undo und direkte Bargeldbuchungen.
+Unit-Tests prüfen Stückelung, Einzahlung, Überweisung, Abhebung, fehlendes Guthaben, fehlende Scheine, Undo, direkte Bargeldbuchungen, Parkplatz, Gruppenüberweisungen, ungültige Zahlen, Migration und Spielneustart.
 
 Optionaler Browser-Test (hierfür müssen Playwright und ein funktionsfähiger Chromium installiert sein):
 
