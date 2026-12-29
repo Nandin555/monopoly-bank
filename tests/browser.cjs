@@ -20,6 +20,7 @@ const {chromium}=require('playwright');
  await page.locator('#submitButton').click();
  assert.equal(await page.locator('#account-p1 .player-balance').innerText(),'800');
  assert.equal(await page.locator('#account-p3 .player-balance').innerText(),'475');
+ await page.locator('[data-player-select=p3]').tap();
  await page.locator('[data-quick=withdraw][data-id=p3]').click();
  await page.locator('[data-mode=amount]').click();
  await page.locator('[data-field=amount]').fill('476');
@@ -85,15 +86,15 @@ const {chromium}=require('playwright');
  const act=async key=>{await game.locator('[data-game-action="'+key+'"]').click();await game.waitForFunction(()=>!document.querySelector('[data-game-action=income]').disabled)};
  await game.locator('nav [data-tab=actions]').click();
  assert.equal(await game.locator('[data-game-action=park]').isDisabled(),true);
- await act('income');await game.locator('#actionPlayer').selectOption('p2');await act('luxury');await act('jail');
+ await act('income');await game.locator('[data-player-select=p2]').tap();await act('luxury');await act('jail');
  let st=await saved();assert.equal(st.pot,350);assert.deepEqual(st.players.map(p=>p.balance),[1300,1350,1500,1500]);
- await game.locator('#actionPlayer').selectOption('p3');await act('park');
+ await game.locator('[data-player-select=p3]').tap();await act('park');
  st=await saved();assert.equal(st.pot,0);assert.equal(st.players[2].balance,1850);
  await game.locator('nav [data-tab=history]').click();await game.locator('[data-action=undo]').click();await game.locator('#dialogConfirm').click();
  await game.waitForSelector('.history-item.undone');assert.equal((await saved()).pot,350);
  await game.locator('#historyFilter').selectOption('p3');assert.equal(await game.locator('.history-item').count(),1);
- await game.locator('nav [data-tab=actions]').click();
- await game.locator('#actionPlayer').selectOption('p1');
+ await game.locator('nav [data-tab=accounts]').click();
+ await game.locator('[data-player-select=p1]').tap();
  await game.locator('#cardMode').selectOption('batchOut');await game.locator('#cardAmount').fill('50');assert.equal(await game.locator('#cardTotal').innerText(),'150');
  await game.locator('#cardSubmit').click();await game.waitForFunction(()=>!document.querySelector('[data-game-action=income]').disabled);
  st=await saved();assert.deepEqual(st.players.map(p=>p.balance),[1150,1400,1550,1550]);
@@ -120,12 +121,66 @@ const {chromium}=require('playwright');
  assert.equal((await saved()).players[0].balance,1600);
  await game.locator('#propertyApply').click();await game.locator('#dialogConfirm').click();
  await game.waitForFunction(()=>!JSON.parse(localStorage.getItem('spielbank.v1')).properties[0].mortgaged);assert.equal((await saved()).players[0].balance,1490);
- for(let i=0;i<4;i++){await game.locator('#propertyOperation').selectOption('houseBuy');await game.locator('#propertyApply').click();await game.locator('#dialogConfirm').click();await game.waitForFunction(n=>JSON.parse(localStorage.getItem('spielbank.v1')).properties[0].houses===n,i+1)}
- await game.locator('#propertyOperation').selectOption('hotelBuy');await game.locator('#propertyApply').click();await game.locator('#dialogConfirm').click();await game.waitForFunction(()=>JSON.parse(localStorage.getItem('spielbank.v1')).properties[0].hotel);
- await game.locator('#propertyOperation').selectOption('buildingsSell');await game.locator('#propertyApply').click();await game.locator('#dialogConfirm').click();await game.waitForFunction(()=>!JSON.parse(localStorage.getItem('spielbank.v1')).properties[0].hotel);
- await game.locator('#propertyOperation').selectOption('propertyTrade');await game.locator('#propertyBuyer').selectOption('p3');await game.locator('#propertyTradePrice').fill('475');await game.locator('#propertyApply').click();await game.locator('#dialogConfirm').click();await game.waitForFunction(()=>JSON.parse(localStorage.getItem('spielbank.v1')).properties[0].owner==='p3');
+ for(let i=0;i<4;i++){await game.locator('[data-property-op=houseBuy]').click();await game.locator('#propertyApply').click();await game.locator('#dialogConfirm').click();await game.waitForFunction(n=>JSON.parse(localStorage.getItem('spielbank.v1')).properties[0].houses===n,i+1)}
+ await game.locator('[data-property-op=hotelBuy]').click();await game.locator('#propertyApply').click();await game.locator('#dialogConfirm').click();await game.waitForFunction(()=>JSON.parse(localStorage.getItem('spielbank.v1')).properties[0].hotel);
+ await game.locator('[data-property-op=buildingsSell]').click();await game.locator('#propertyApply').click();await game.locator('#dialogConfirm').click();await game.waitForFunction(()=>!JSON.parse(localStorage.getItem('spielbank.v1')).properties[0].hotel);
+ await game.locator('[data-property-op=propertyTrade]').click();await game.locator('#propertyBuyer').selectOption('p3');await game.locator('#propertyTradePrice').fill('475');await game.locator('#propertyApply').click();await game.locator('#dialogConfirm').click();await game.waitForFunction(()=>JSON.parse(localStorage.getItem('spielbank.v1')).properties[0].owner==='p3');
  await game.reload();assert.equal((await saved()).properties[0].owner,'p3');
  await game.locator('nav [data-tab=history]').click();await game.locator('[data-action=undo]').click();await game.locator('#dialogConfirm').click();await game.waitForFunction(()=>JSON.parse(localStorage.getItem('spielbank.v1')).properties[0].owner==='p1');
  await game.locator('nav [data-tab=properties]').click();await game.setViewportSize({width:390,height:844});assert.ok(await game.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(gameErrors,[]);
+  // Regression: one selected player across navigation, independent transfer recipient, and reload.
+ const sw=await browser.newPage({viewport:{width:1180,height:820},hasTouch:true});
+ const switchErrors=[];sw.on('pageerror',e=>switchErrors.push(e.message));
+ await sw.goto('http://127.0.0.1:8765/');
+ await sw.locator('[data-action=start]').click();
+ const choose=async id=>{await sw.locator('[data-player-select="'+id+'"]').tap();assert.equal(await sw.locator('[data-player-select][aria-pressed=true]').count(),1);assert.equal(await sw.locator('[data-player-select][aria-pressed=true]').getAttribute('data-player-select'),id)};
+ const save=()=>sw.evaluate(()=>JSON.parse(localStorage.getItem('spielbank.v1')));
+ for(const id of ['p2','p3','p4','p1','p4','p2']){
+  await choose(id);assert.equal(await sw.locator('[data-field=from]').inputValue(),id);assert.equal((await save()).activePlayer,id);
+ }
+ await sw.locator('[data-field=to]').selectOption('p4');
+ assert.equal(await sw.locator('[data-player-select][aria-pressed=true]').getAttribute('data-player-select'),'p2');
+ await sw.locator('[data-field=amount]').fill('475');await sw.locator('#submitButton').click();
+ assert.deepEqual((await save()).players.map(p=>p.balance),[1500,1025,1500,1975]);
+ assert.match(await sw.locator('#account-p2 .player-balance').innerText(),/1[’'\s]025/);
+ assert.match(await sw.locator('#account-p4 .player-balance').innerText(),/1[’'\s]975/);
+ await sw.reload();assert.equal(await sw.locator('[data-player-select][aria-pressed=true]').getAttribute('data-player-select'),'p2');assert.equal(await sw.locator('[data-field=from]').inputValue(),'p2');
+ // An explicitly chosen different sender updates the global selection but preserves the independently picked recipient and amount.
+ await sw.locator('[data-field=to]').selectOption('p4');await sw.locator('[data-field=amount]').fill('10');await sw.locator('[data-field=from]').selectOption('p3');
+ assert.equal(await sw.locator('[data-field=to]').inputValue(),'p4');assert.equal(await sw.locator('[data-field=amount]').inputValue(),'10');assert.equal(await sw.locator('[data-player-select][aria-pressed=true]').getAttribute('data-player-select'),'p3');
+ await sw.locator('#submitButton').click();assert.deepEqual((await save()).players.map(p=>p.balance),[1500,1025,1490,1985]);
+ await sw.locator('nav [data-tab=properties]').click();
+ for(let i=1;i<=4;i++){
+  await choose('p'+i);assert.equal(await sw.locator('#propertyOwner').inputValue(),'p'+i);
+  await sw.locator('#propertyName').fill('Testobjekt '+i);
+  if(i===2)await sw.locator('#propertyPledged').selectOption('true');
+  if(i===3)await sw.locator('#propertyHouses').fill('2');
+  if(i===4)await sw.locator('#propertyHotel').selectOption('true');
+  await sw.locator('#propertyAdd').click();await sw.locator('#dialogConfirm').click();
+  await sw.waitForFunction(n=>JSON.parse(localStorage.getItem('spielbank.v1')).properties.length===n,i);
+  assert.equal(await sw.locator('.property-tile').count(),1);assert.match(await sw.locator('.property-tile').innerText(),new RegExp('Testobjekt '+i));
+ }
+ for(let i=4;i>=1;i--){
+  await choose('p'+i);assert.equal(await sw.locator('.property-tile').count(),1);assert.match(await sw.locator('.property-tile').innerText(),new RegExp('Testobjekt '+i));
+  if(i===2){assert.match(await sw.locator('.property-tile').innerText(),/Verpfändet/);assert.match(await sw.locator('#account-p2').innerText(),/110 offen/)}
+  if(i===3)assert.match(await sw.locator('.property-tile').innerText(),/2 Häuser/);
+  if(i===4)assert.match(await sw.locator('.property-tile').innerText(),/1 Hotel/);
+ }
+ await choose('p4');await sw.locator('nav [data-tab=actions]').click();
+ assert.equal(await sw.locator('#potAccount').inputValue(),'p4');await sw.locator('[data-game-action=income]').tap();
+ await sw.waitForFunction(()=>JSON.parse(localStorage.getItem('spielbank.v1')).pot===200);
+ assert.equal((await save()).players[3].balance,1785);
+ await sw.locator('nav [data-tab=accounts]').click();
+ await choose('p1');await sw.locator('[data-transfer-mode=bankIn]').tap();assert.equal(await sw.locator('[data-field=from]').inputValue(),'bank');assert.equal(await sw.locator('[data-field=to]').inputValue(),'p1');
+ // Do not carry a pending amount into a different player's selection.
+ await sw.locator('[data-field=amount]').fill('80');await choose('p3');assert.equal(await sw.locator('[data-field=amount]').inputValue(),'');
+ for(const [width,height] of [[390,844],[768,1024],[1180,820],[1440,900]]){
+  await sw.setViewportSize({width,height});
+  for(const tab of ['accounts','properties','actions','history','settings']){
+   await sw.locator('nav [data-tab='+tab+']').click();await choose('p2');await choose('p4');
+   assert.ok(await sw.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Horizontal overflow at '+width+' on '+tab);
+  }
+ }
+ assert.deepEqual(switchErrors,[]);
   await browser.close();console.log('Browser end-to-end checks passed.');
 })().catch(e=>{console.error(e);process.exit(1)});
