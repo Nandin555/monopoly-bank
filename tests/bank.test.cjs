@@ -73,3 +73,68 @@ test('unlimited cash mode accepts withdrawals and deposits even with empty recor
  assert.equal(s.players[2].balance,1975);
  assert.equal(B.undo(s).players[2].balance,1500);assert.ok(B.validState(s));
 });
+
+const standard=(n=4)=>B.create(Array.from({length:n},(_,i)=>({id:'p'+(i+1),name:'Spieler '+(i+1),balance:1500})),B.zero(),true);
+const balances=s=>s.players.map(p=>p.balance);
+const tx=(s,type,from,to,amount,reason)=>B.transact(s,{type,from,to,amount,reason});
+test('standard game starts with 1500, no parking funds and unlimited bank',()=>{
+ const s=standard();assert.deepEqual(balances(s),[1500,1500,1500,1500]);assert.equal(s.pot,0);assert.equal(s.cashUnlimited,true);assert.deepEqual(s.rules,{go:200,jail:50,income:200,luxury:100});
+ const next=tx(s,'transfer','bank','p1',1_000_000_001,'Bankzahlung');assert.equal(next.players[0].balance,1_000_001_501);assert.deepEqual(next.stock,B.zero());
+});
+test('income tax, luxury tax, jail fee and manual fees collect in parking',()=>{
+ let s=standard();s=tx(s,'potIn','p1','pot',200,'Einkommenssteuer');s=tx(s,'potIn','p2','pot',100,'Zusatzsteuer');s=tx(s,'potIn','p3','pot',50,'Gefängnisgebühr');s=tx(s,'potIn','p4','pot',75,'Gebühr');
+ assert.equal(s.pot,425);assert.deepEqual(balances(s),[1300,1400,1450,1425]);assert.equal(s.history.at(-1).reason,'Gebühr');assert.ok(B.validState(s));
+});
+test('parking pays the entire fund and records it; undo restores the fund and receiver',()=>{
+ const s=tx(tx(standard(),'potIn','p1','pot',200),'potIn','p2','pot',100);
+ const next=tx(s,'potOut','pot','p3',1);assert.equal(next.pot,0);assert.equal(next.players[2].balance,1800);assert.equal(next.history.at(-1).amount,300);
+ assert.throws(()=>tx(next,'potOut','pot','p2',0),/leer/);assert.equal(next.history.length,3);
+ const undone=B.undo(next);assert.equal(undone.pot,300);assert.deepEqual(balances(undone),balances(s));assert.equal(undone.history.at(-1).undone,true);
+});
+test('parking payments are atomic if balance is too low and invalid participants rejected',()=>{
+ const s=standard();const original=JSON.stringify(s);
+ assert.throws(()=>tx(s,'potIn','p1','pot',1501),/Kontoguthaben/);
+ assert.throws(()=>tx(s,'potIn','bank','pot',50));
+ assert.throws(()=>tx(s,'potOut','pot','bank',1));
+ assert.equal(JSON.stringify(s),original);
+});
+test('group payment from a player to all other players works for 2 through 8',()=>{
+ for(let n=2;n<=8;n++){const s=standard(n),next=tx(s,'batchOut','p1','all',50,'Geburtstag');
+ assert.equal(next.players[0].balance,1500-50*(n-1));assert.ok(next.players.slice(1).every(p=>p.balance===1550));assert.equal(next.history.length,1);assert.equal(next.history[0].amount,50*(n-1));assert.equal(next.history[0].perPlayer,50);assert.equal(next.history[0].recipients.length,n-1);assert.ok(B.validState(next));assert.deepEqual(balances(B.undo(next)),balances(s));}
+});
+test('group collection works and can be undone as one transaction',()=>{
+ const s=standard(),next=tx(s,'batchIn','all','p1',50,'Geburtstag');
+ assert.deepEqual(balances(next),[1650,1450,1450,1450]);assert.equal(next.history[0].amount,150);assert.deepEqual(balances(B.undo(next)),balances(s));assert.ok(B.validState(next));
+});
+test('group failure never performs partial transactions',()=>{
+ const s=standard();assert.throws(()=>tx(s,'batchOut','p1','all',501),/Kontoguthaben/);assert.deepEqual(balances(s),[1500,1500,1500,1500]);assert.equal(s.history.length,0);
+ const poor=tx(s,'transfer','p4','bank',1450);const before=JSON.stringify(poor);
+ assert.throws(()=>tx(poor,'batchIn','all','p1',51),/Spieler 4.*Kontoguthaben/);assert.equal(JSON.stringify(poor),before);
+});
+test('reject invalid group and parking amounts, bad account and technical overflow',()=>{
+ const s=standard();for(const n of [0,-1,1.5,NaN,Infinity,'50',Number.MAX_SAFE_INTEGER+1])for(const [t,f,to] of [['batchOut','p1','all'],['batchIn','all','p1'],['potIn','p1','pot']])assert.throws(()=>tx(s,t,f,to,n));
+ assert.throws(()=>tx(s,'batchIn','all','bank',50));assert.throws(()=>tx(s,'batchOut','p1','p2',50));assert.throws(()=>tx(s,'batchOut','p1','all',Number.MAX_SAFE_INTEGER));
+ const high=tx(s,'transfer','bank','p2',Number.MAX_SAFE_INTEGER-1500);
+ assert.throws(()=>tx(high,'batchOut','p1','all',1),/Zahlenbereich/);assert.equal(high.players[0].balance,1500);
+});
+test('legacy state migrates without resetting balances, history, physical stock or a pre-existing parking pot',()=>{
+ let s=B.create(players,stock);s=tx(s,'transfer','bank','p1',1500);s=tx(s,'potIn','p1','pot',200);delete s.rules;delete s.cashUnlimited;
+ const old=JSON.parse(JSON.stringify(s));
+ const migrated=B.migrate(old);assert.equal(migrated.cashUnlimited,true);assert.equal(migrated.pot,200);assert.deepEqual(migrated.players,old.players);assert.deepEqual(migrated.stock,old.stock);assert.deepEqual(migrated.history,old.history);
+ assert.equal(B.undo(migrated).pot,0);
+ const older=B.create(players,stock);delete older.pot;delete older.rules;assert.equal(B.migrate(older).pot,0);assert.equal(older.pot,undefined);
+});
+test('reload, sequential undo, and new game reset preserve rule defaults and original stock handling',()=>{
+ let s=standard();s=tx(s,'transfer','p1','p2',475,'Miete');s=tx(s,'potIn','p3','pot',200);s=tx(s,'batchIn','all','p4',25);s=tx(s,'potOut','pot','p2');
+ s.rules.go=250;const reload=B.migrate(JSON.parse(JSON.stringify(s)));assert.deepEqual(reload,s);
+ let undone=reload;for(let i=0;i<4;i++)undone=B.undo(undone);
+ assert.deepEqual(balances(undone),[1500,1500,1500,1500]);assert.equal(undone.pot,0);assert.ok(undone.history.every(e=>e.undone));assert.equal(undone.rules.go,250);
+ const reset=B.create(s.players.map(p=>({...p,balance:1500})),B.zero(),true);assert.equal(reset.pot,0);assert.equal(reset.history.length,0);assert.equal(reset.rules.go,200);assert.deepEqual(balances(reset),[1500,1500,1500,1500]);
+});
+test('cash parking deposit, payout and undo preserve tracked banknote stock',()=>{
+ let s=B.create(players,stock,false);const notes=B.makeNotes(75);
+ const next=B.transact(s,{type:'potIn',from:'cash',to:'pot',amount:75,notes});
+ assert.equal(next.pot,75);assert.equal(B.sum(next.stock),B.sum(s.stock)+75);assert.deepEqual(next.players,s.players);
+ const paid=B.transact(next,{type:'potOut',from:'pot',to:'cash',notes});assert.equal(paid.pot,0);assert.deepEqual(paid.stock,s.stock);
+ assert.deepEqual(B.undo(paid).stock,next.stock);assert.equal(B.undo(paid).pot,75);assert.ok(B.validState(paid));
+});
