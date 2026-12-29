@@ -44,8 +44,9 @@ async function money(prev,next,c){
   const jobs=[];
   for(const h of tx.slice(0,3)){
    const a=middle(endpoint(h.from)),b=middle(endpoint(h.to));if(!a||!b)continue;
-   for(let i=0;i<Math.min(3,tx.length===1?3:2);i++){
-    const coin=document.createElement('i');coin.className='money-note';const levels=[500,100,50,20,10,5,1],note=levels.find(n=>n<=h.amount)||1;coin.style.setProperty('--note',({1:'#d9d4c6',5:'#b8ceda',10:'#d6b5d4',20:'#f0d2a4',50:'#b6d4a4',100:'#9cc8bd',500:'#d5bd87'})[note]);coin.innerHTML='<b>'+note+'</b><span>QUARTIER · SPIELGELD</span><svg viewBox="0 0 26 23"><path d="M2 20V5h7v15M17 20V5h7v15M2 5l3.5-4L9 5m8 0 3.5-4L24 5M9 20V11h8v9M1 22h24" fill="none" stroke="#395c4f" stroke-width="1.3"/></svg>';coin.style.left=a.x+'px';coin.style.top=a.y+'px';overlay.append(coin);
+   let remaining=h.amount;const levels=[500,100,50,20,10,5,1],cap=tx.length===1?4:2;
+   for(let i=0;i<cap&&remaining>0;i++){
+    const coin=document.createElement('i');coin.className='money-note';const note=levels.find(n=>n<=remaining)||1;remaining-=note;coin.style.setProperty('--note',({1:'#d9d4c6',5:'#b8ceda',10:'#d6b5d4',20:'#f0d2a4',50:'#b6d4a4',100:'#9cc8bd',500:'#d5bd87'})[note]);coin.innerHTML='<b>'+note+'</b><span>QUARTIER · SPIELGELD</span><svg viewBox="0 0 26 23"><path d="M2 20V5h7v15M17 20V5h7v15M2 5l3.5-4L9 5m8 0 3.5-4L24 5M9 20V11h8v9M1 22h24" fill="none" stroke="#395c4f" stroke-width="1.3"/></svg>';coin.style.left=a.x+'px';coin.style.top=a.y+'px';overlay.append(coin);
     const dx=b.x-a.x,dy=b.y-a.y;
     jobs.push(c.animate(coin,[{transform:'translate(-50%,-50%) scale(.75)',opacity:0},{transform:'translate('+dx*.28+'px,'+(dy*.28-28-i*7)+'px) scale(1)',opacity:1,offset:.3},{transform:'translate('+dx+'px,'+dy+'px) scale(.75)',opacity:.8,offset:.88},{transform:'translate('+dx+'px,'+dy+'px) scale(.4)',opacity:0}],430,{delay:i*28}).finally(()=>coin.remove()));
    }
