@@ -87,3 +87,10 @@ main{padding-top:16px}
 }
 .property-entry summary{font-size:19px;font-weight:750;cursor:pointer;color:var(--green);min-height:42px;display:list-item;padding:6px 0}
 .property-entry:not([open]){padding-bottom:12px}
+/* Allow long headings and history controls to wrap on narrow devices. */
+.section-head{flex-wrap:wrap}
+.section-head h2{min-width:0;overflow-wrap:anywhere}
+.history-item{grid-template-columns:32px minmax(0,1fr) minmax(0,auto)}
+.history-item>div{min-width:0;overflow-wrap:anywhere}
+.history-amount{min-width:0;max-width:32vw;overflow-wrap:anywhere}
+@media(max-width:520px){.section-head h2{font-size:19px;flex:1 1 100%}.section-head button{max-width:100%;white-space:normal}.history-item{grid-template-columns:32px minmax(0,1fr) minmax(0,80px)}.history-item .history-amount{max-width:80px}}
