@@ -15,6 +15,15 @@ Eine eigenständige elektronische Bank für Brettspiele mit physischem Spielgeld
 8. Im Verlauf nach Spieler filtern und die letzte noch aktive Buchung beliebig oft inklusive Bankbestand, Gruppen und Parkplatz rückgängig machen. Ein neues Spiel setzt mit der Standardeinstellung alle Konten auf 1’500 zurück; die bisherigen Namen und Farben werden zur Einrichtung übernommen. Der alte Verlauf wird erst nach Bestätigung ersetzt.
 9. Direkte Papiergeldbuchungen in den Parkplatz bleiben möglich: die Scheine werden in die Bankkasse gelegt und der Wert in den Topf gebucht. Für eine Papiergeldauszahlung werden Scheine aus der Kasse verwendet. Elektronische und physische Guthaben werden getrennt geführt.
 
+## Grundstücke
+
+Im Reiter Grundstücke Karten mit eigenen Namen, Kaufpreis, Pfandwert, Hauspreis, Hotel-Aufpreis und Zins erfassen. Bereits gekauftes Eigentum einschliesslich Gebäuden oder Pfand wird ohne erneute Zahlung erfasst. Beim elektronischen Kauf belastet die Bank das Konto.
+
+- Verpfänden zahlt den eingegebenen Pfandwert aus; Einlösen kostet Pfandwert plus Zins (Standard 10 %, aufgerundet). Verpfändete Grundstücke zeigen an, dass keine Miete erhoben wird.
+- Häuser und Hotels können gekauft und verkauft werden. Ein Hotel ersetzt vier Häuser, der Rückbau ergibt vier Häuser. Verkauf zum halben jeweiligen Baupreis (abgerundet); auch alle Gebäude auf einmal verkaufen.
+- Handel über frei wählbaren Preis transferiert Geld und Eigentum gemeinsam. Vor Handel sind Gebäude zu verkaufen und Pfand aufzulösen. Farbsatzregeln, verfügbare physische Gebäude und Miete bleiben auf dem echten Spielbrett zu kontrollieren.
+- Alle Grundstücksbuchungen lassen sich im Verlauf rückgängig machen. Papiergeld bleibt getrennt von elektronischen Buchungen; bestehende Spielstände erhalten beim Update eine leere Grundstücksliste.
+
 Alle Spieldaten und optionale eigene Fotos bleiben lokal im Browser (localStorage). Keine Synchronisierung zwischen Geräten. Es werden keine geschützten Banknotengrafiken mitgeliefert. Neutrale Wertfelder stehen standardmässig zur Verfügung; eigene Bilder können in den Einstellungen lokal hinzugefügt werden.
 
 ## Auf GitHub Pages veröffentlichen
