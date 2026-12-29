@@ -62,6 +62,11 @@ const {chromium,webkit}=require('playwright');
   const overflow=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,items:Array.from(document.querySelectorAll('body *')).filter(el=>!el.closest('#players,#boardViewport,dialog')&&el.getBoundingClientRect().right>innerWidth+1).slice(0,12).map(el=>[el.tagName,el.id,typeof el.className==='string'?el.className:'svg',Math.round(el.getBoundingClientRect().right)])}));
   if(overflow.scroll>width)await screenshot('overflow-'+width);
   assert.equal(overflow.scroll<=width,true,'horizontal overflow '+width+' '+JSON.stringify(overflow));
+  if(width<=430&&height>width){
+   const overlap=await page.evaluate(()=>{const a=document.getElementById('actions').getBoundingClientRect(),b=document.getElementById('boardViewport').getBoundingClientRect();return a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;});
+   assert.equal(overlap,false,'action panel must not cover the board '+width);
+   await page.locator('#board [data-field="1"]').tap();assert.ok(await page.locator('#modal').isVisible());await page.locator('#modal [data-close]').first().click();
+  }
   await page.locator('#fieldsBtn').tap();await page.locator('#modal [data-property="1"]').tap();
   assert.ok(await page.locator('#modal').isVisible());
   await page.locator('#modal [data-close]').first().click();await screenshot(width+'x'+height);
