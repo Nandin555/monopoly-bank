@@ -11,7 +11,7 @@ const num=(v,max=B.MAX_AMOUNT)=>/^\d+$/.test(String(v))&&Number.isSafeInteger(Nu
 let state=null,photos={},sound=false,storageOK=true,storageWarning='',tab='accounts',setup=null,draft=null,cashDraft={type:'cashIn',notes:B.zero()},noticeTimer,animationTimer;
 let actionPlayer=null,historyFilter='all',cardDraft=null,actionLocked=false,dialogPending=false;
 function read(key,fallback){try{const v=localStorage.getItem(key);return v?JSON.parse(v):fallback}catch{storageOK=false;storageWarning='Speichern oder Laden nicht möglich.';return fallback}}
-const loaded=read(KEY,null);const needsMigration=!!loaded&&(loaded.cashUnlimited===undefined||loaded.pot===undefined||!loaded.rules);
+const loaded=read(KEY,null);const needsMigration=!!loaded&&(loaded.cashUnlimited===undefined||loaded.pot===undefined||!loaded.rules||loaded.properties===undefined);
 if(B.validState(loaded)){state=B.migrate(loaded);}else if(loaded){storageWarning='Ein gespeichertes Spiel ist beschädigt.';storageOK=false}
 const photoRaw=read(PHOTO_KEY,{});if(photoRaw&&typeof photoRaw==='object')for(const v of D){if(typeof photoRaw[v]==='string'&&photoRaw[v].startsWith('data:image/jpeg;base64,'))photos[v]=photoRaw[v]}
 sound=!!read(OPT_KEY,{}).sound;
@@ -119,7 +119,8 @@ function dashboard(){
  return '<div class="metrics">'+metric('Elektronische Spielerguthaben',state.players.reduce((s,p)=>s+BigInt(p.balance),0n))+metric('Elektronisches Bankgeld',Infinity)+metric('Bargeld in der Bank',state.cashUnlimited?Infinity:B.sum(state.stock))+'</div><div class="dashboard"><section><div class="section-head"><h2>Konten</h2><span class="muted">'+state.players.length+' Spieler</span></div><div class="players">'+state.players.map(p=>'<article class="player '+((draft.type==='transfer'?draft.from:draft.player)===p.id?'selected':'')+'" id="account-'+esc(p.id)+'" style="--player:'+safeColor(p.color)+'"><div class="player-head"><span class="avatar">'+esc(p.avatar)+'</span><span class="player-name">'+esc(p.name)+'</span></div><div class="player-balance">'+fmt(p.balance)+'</div><div class="account-label">Kontoguthaben</div><div class="quick"><button data-quick="deposit" data-id="'+esc(p.id)+'"><b>＋</b>Einzahlen</button><button data-quick="withdraw" data-id="'+esc(p.id)+'"><b>−</b>Abheben</button><button data-quick="transfer" data-id="'+esc(p.id)+'"><b>↗</b>Senden</button></div></article>').join('')+'</div></section><section class="card action-card" id="transactionPanel">'+transactionView()+'</section></div>';
 }
 const types={deposit:'Einzahlen',withdraw:'Abheben',transfer:'Überweisen'};
-const labels={...types,cashIn:'Bargeld an Bank',cashOut:'Bargeld von Bank',potIn:'Steuer an freien Parkplatz',potOut:'Freier Parkplatz',batchOut:'An alle Mitspieler',batchIn:'Von allen Mitspielern'};
+const PROPERTY_LABELS={propertyRegister:'Grundstück erfassen',propertyBuy:'Grundstück kaufen',propertyMortgage:'Verpfänden',propertyRelease:'Pfand auflösen',propertyTrade:'Grundstück verkaufen',houseBuy:'Haus kaufen',houseSell:'Haus verkaufen',hotelBuy:'Hotel bauen',hotelSell:'Hotel zu vier Häusern zurückbauen',buildingsSell:'Alle Gebäude verkaufen'};
+const labels={...PROPERTY_LABELS,...types,cashIn:'Bargeld an Bank',cashOut:'Bargeld von Bank',potIn:'Steuer an freien Parkplatz',potOut:'Freier Parkplatz',batchOut:'An alle Mitspieler',batchIn:'Von allen Mitspielern'};
 function transactionView(){
  const t=draft;
  let body='<div class="action-tabs">'+Object.entries(types).map(([k,v])=>'<button class="'+(t.type===k?'active':'')+'" data-type="'+k+'" aria-pressed="'+(t.type===k)+'">'+v+'</button>').join('')+'</div>';
@@ -194,17 +195,64 @@ function historyView(){
   const delta=historyFilter==='all'?(e.from==='bank'||e.type==='deposit'||e.from==='pot'?e.amount:e.to==='bank'||e.type==='withdraw'||e.to==='pot'?-e.amount:0):e.changes?.balances?.[historyFilter]||0;
   const direction=delta>0?'positive':delta<0?'negative':'';
   const value=historyFilter==='all'?e.amount:Math.abs(delta)||e.amount;
-  return '<div class="history-item '+(e.undone?'undone':'')+'"><span class="history-icon '+direction+'">'+({deposit:'＋',withdraw:'−',transfer:'↗',cashIn:'＋',cashOut:'−',potIn:'P',potOut:'P',batchOut:'↗',batchIn:'↙'}[e.type])+'</span><div><div class="history-main">'+esc(e.fromName)+' → '+esc(e.toName)+'</div><div class="history-meta">'+esc(labels[e.type])+' · '+esc(new Date(e.at).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'}))+(e.undone?' · Rückgängig':'')+(e.reason?' · '+esc(e.reason):'')+(e.perPlayer?' · '+fmt(e.perPlayer)+' je Spieler · '+esc((e.recipients||[]).map(p=>p.name).join(', ')):'')+(notesText(e.notes)?' · '+esc(notesText(e.notes)):'')+'</div></div><span class="history-amount '+direction+'">'+(historyFilter==='all'?'':delta>0?'+':delta<0?'−':'')+fmt(value)+'</span></div>';
+  return '<div class="history-item '+(e.undone?'undone':'')+'"><span class="history-icon '+direction+'">'+({deposit:'＋',withdraw:'−',transfer:'↗',cashIn:'＋',cashOut:'−',potIn:'P',potOut:'P',batchOut:'↗',batchIn:'↙'}[e.type]||'⌂')+'</span><div><div class="history-main">'+esc(e.fromName)+' → '+esc(e.toName)+'</div><div class="history-meta">'+esc(labels[e.type])+' · '+esc(new Date(e.at).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'}))+(e.undone?' · Rückgängig':'')+(e.reason?' · '+esc(e.reason):'')+(e.perPlayer?' · '+fmt(e.perPlayer)+' je Spieler · '+esc((e.recipients||[]).map(p=>p.name).join(', ')):'')+(notesText(e.notes)?' · '+esc(notesText(e.notes)):'')+'</div></div><span class="history-amount '+direction+'">'+(historyFilter==='all'?'':delta>0?'+':delta<0?'−':'')+fmt(value)+'</span></div>';
  }).join(''):'<p class="empty">Keine passenden Transaktionen.</p>')+'</section>';
 }
 function settingsView(){return '<div class="settings-cols"><section class="card"><div class="section-head"><h2>Eigene Fotos</h2></div><p class="sub" style="margin:0 0 14px">Optional kannst du je Wert ein eigenes Bild auswählen. Es wird verkleinert und bleibt ausschliesslich in diesem Browser. Ohne Foto erscheinen neutrale Wertfelder.</p><div class="photo-grid">'+ASC.map(v=>'<article class="photo-card">'+noteVisual(v)+field('Eigenes Bild für '+v,'<input type="file" accept="image/*" data-photo="'+v+'">')+(photo(v)?'<button class="text-button" data-remove-photo="'+v+'">Foto entfernen</button>':'')+'</article>').join('')+'</div></section><section class="card"><div class="section-head"><h2>Spielverwaltung</h2></div><p class="sub" style="margin:0 0 12px">Das Spiel wird auf diesem Gerät gespeichert, nicht zwischen Geräten synchronisiert. Ein neues Spiel ersetzt das vorherige erst nach Bestätigung.</p><p class="sub">Bargeldmodus: '+(state.cashUnlimited?'Unbegrenzt (Scheine werden nicht gezählt)':'Gezählter physischer Bestand')+'.</p><button class="secondary" data-action="toggle-cash">'+(state.cashUnlimited?'Gezählten Bestand verwenden':'Unbegrenztes Bargeld aktivieren')+'</button><p class="amount-help">Beim Wechsel zum gezählten Modus muss der zuletzt gespeicherte Bestand mit den echten Scheinen abgeglichen werden. Die elektronische Bank bleibt unbegrenzt.</p><button class="danger" data-action="new">Neues Spiel einrichten</button></section></div>'}
+let propertySelected=null,propertyBusy=false;
+const propertyField=(label,id,val,min=1,max=B.MAX_AMOUNT)=>field(label,'<input type="number" step="1" min="'+min+'" max="'+max+'" inputmode="numeric" id="'+id+'" value="'+val+'">');
+function propertiesView(){
+ const props=state.properties||[];
+ if(!props.some(p=>p.id===propertySelected))propertySelected=props[0]?.id||null;
+ const p=props.find(p=>p.id===propertySelected);
+ const list=props.length?props.map(x=>'<button class="property-tile '+(x.id===propertySelected?'active':'')+'" data-property-id="'+esc(x.id)+'" aria-pressed="'+(x.id===propertySelected)+'"><span><b>'+esc(x.name)+'</b><small>'+esc(bankLabel(x.owner))+' · '+(x.hotel?'1 Hotel':x.houses+' Häuser')+'</small></span><span class="property-tag '+(x.mortgaged?'pledged':'')+'">'+(x.mortgaged?'Verpfändet':'Frei')+'</span></button>').join(''):'<p class="empty">Noch keine Grundstücke erfasst.</p>';
+ const propertyOps=p?'<section id="propertyOperations" class="card"><div class="section-head"><h2>'+esc(p.name)+'</h2><span class="property-tag '+(p.mortgaged?'pledged':'')+'">'+(p.mortgaged?'Verpfändet – keine Miete':'Nicht verpfändet')+'</span></div><div class="property-stats"><div><small>Eigentümer</small><strong>'+esc(bankLabel(p.owner))+'</strong></div><div><small>Pfandwert</small><strong>'+fmt(p.mortgage)+'</strong></div><div><small>Einlösen inkl. '+p.interest+' %</small><strong>'+fmt(B.releaseCost(p))+'</strong></div><div><small>Gebäude</small><strong>'+(p.hotel?'1 Hotel':p.houses+' Häuser')+'</strong></div></div>'+
+ field('Aktion','<select id="propertyOperation">'+(p.mortgaged?['propertyRelease']:['propertyMortgage','propertyTrade','houseBuy','houseSell','hotelBuy','hotelSell','buildingsSell']).map(k=>'<option value="'+k+'">'+PROPERTY_LABELS[k]+'</option>').join('')+'</select>')+
+ '<div id="propertyTradeFields" hidden>'+field('Käufer','<select id="propertyBuyer">'+state.players.filter(x=>x.id!==p.owner).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('')+'</select>')+propertyField('Verkaufspreis','propertyTradePrice',p.price)+'</div><div class="total"><span id="propertyDirection">Buchung</span><strong id="propertyAmount">—</strong></div><p class="amount-help" id="propertyHint"></p><p class="error" id="propertyError" role="alert"></p><button class="primary wide" data-action="property-apply" id="propertyApply">Aktion bestätigen</button><p class="amount-help">Grundstücke mit Pfand oder Gebäuden müssen vor dem Handel freigegeben werden. Hotel-Rückbau setzt vier physische Häuser voraus. Alternativ alle Gebäude verkaufen.</p></section>':'';
+ return '<div class="property-layout"><div class="property-column"><section class="card"><div class="section-head"><h2>Eigentum</h2><span class="muted">'+props.length+' erfasst</span></div><div class="property-list">'+list+'</div></section>'+propertyOps+'</div><section id="propertyEntry" class="card"><h2>Grundstück hinzufügen</h2><p class="sub">Verwendet die Werte eurer echten Grundstückskarte. Bei bereits gekauftem Eigentum wird kein Geld doppelt abgebucht.</p>'+field('Name','<input id="propertyName" maxlength="80" placeholder="Grundstücksname">')+field('Eigentümer','<select id="propertyOwner">'+options(state.players[0].id)+'</select>')+field('Buchung','<select id="propertyEntryMode"><option value="propertyRegister">Bestehendes Eigentum erfassen (ohne Zahlung)</option><option value="propertyBuy">Von der Bank kaufen (Konto belasten)</option></select>')+
+ '<div class="field-row">'+propertyField('Kaufpreis','propertyPrice',200)+propertyField('Hypothekenwert','propertyMortgage',100)+'</div><div class="field-row">'+propertyField('Preis pro Haus','propertyHouseCost',50)+propertyField('Hotel-Aufpreis','propertyHotelCost',50)+'</div>'+propertyField('Zins bei Einlösung (%)','propertyInterest',10,0,100)+
+ '<div id="propertyExisting"><div class="field-row">'+propertyField('Bestehende Häuser (0–4)','propertyHouses',0,0,4)+field('Hotel vorhanden','<select id="propertyHotel"><option value="false">Nein</option><option value="true">Ja</option></select>')+'</div>'+field('Bereits verpfändet','<select id="propertyPledged"><option value="false">Nein</option><option value="true">Ja</option></select>')+'</div><p id="propertyEntryError" class="error" role="alert"></p><button class="primary wide" id="propertyAdd" data-action="property-add">Grundstück hinzufügen</button></section></div>';
+}
+function getPropertyRequest(add){
+ const val=id=>document.getElementById(id).value,n=id=>num(val(id));
+ if(add)return {type:val('propertyEntryMode'),id:'land-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),name:val('propertyName'),owner:val('propertyOwner'),price:n('propertyPrice'),mortgage:n('propertyMortgage'),interest:n('propertyInterest'),houseCost:n('propertyHouseCost'),hotelCost:n('propertyHotelCost'),houses:n('propertyHouses'),hotel:val('propertyHotel')==='true',mortgaged:val('propertyPledged')==='true'};
+ return {type:val('propertyOperation'),id:propertySelected,buyer:val('propertyBuyer'),amount:n('propertyTradePrice')};
+}
+function refreshProperty(){
+ if(tab!=='properties'||setup||!document.getElementById('propertyAdd'))return;
+ const entryMode=document.getElementById('propertyEntryMode').value;
+ document.getElementById('propertyExisting').hidden=entryMode==='propertyBuy';
+ const entryError=document.getElementById('propertyEntryError'),add=document.getElementById('propertyAdd');
+ let err='';try{B.transact(state,getPropertyRequest(true))}catch(e){err=e.message}
+ entryError.textContent=document.getElementById('propertyName').value.trim()?err:'';add.disabled=!!err||propertyBusy;
+ const apply=document.getElementById('propertyApply');if(!apply)return;
+ const request=getPropertyRequest(false);document.getElementById('propertyTradeFields').hidden=request.type!=='propertyTrade';
+ const prop=state.properties.find(p=>p.id===propertySelected);let preview,problem='';
+ try{preview=B.transact(state,request).history.at(-1)}catch(e){problem=e.message}
+ document.getElementById('propertyDirection').textContent=preview?preview.fromName+' → '+preview.toName:'Buchung';
+ document.getElementById('propertyAmount').textContent=preview?fmt(preview.amount):'—';
+ document.getElementById('propertyHint').textContent=request.type==='propertyRelease'?'Pfandbetrag plus Zins, auf ganze Einheiten aufgerundet.':['houseSell','hotelSell','buildingsSell'].includes(request.type)?'Verkauf zum halben Baupreis, auf ganze Einheiten abgerundet.':'';
+ document.getElementById('propertyError').textContent=problem;apply.disabled=!!problem||propertyBusy;
+}
+async function submitProperty(add){
+ if(propertyBusy)return;
+ try{
+  const request=getPropertyRequest(add),entry=B.transact(state,request).history.at(-1);
+  propertyBusy=true;refreshProperty();
+  const detail=entry.reason+' · '+(request.type==='propertyRegister'?'Keine Kontobelastung':entry.fromName+' → '+entry.toName+' · '+fmt(entry.amount));
+  if(!await confirmAction(PROPERTY_LABELS[request.type]+'?',detail))return;
+  state=B.transact(state,request);propertySelected=request.id;persist();render();const result=state.history.at(-1);
+  if(result.amount>0){animate(result,{from:locationFor(result.from),to:locationFor(result.to)});playSound()}
+  toast(PROPERTY_LABELS[request.type]+' bestätigt');
+ }catch(e){toast(e.message)}finally{propertyBusy=false;refreshProperty()}
+}
 function render(){
  updateStatus();
  if(setup){setupView();return}
  if(!state){setup=newSetup();setupView();return}
  if(!draft)draft=freshDraft();
- app.innerHTML='<div class="topbar"><div><p class="eyebrow">Laufendes Spiel</p><h1>'+({accounts:'Konten',actions:'Spielaktionen',cash:'Bankkasse',history:'Verlauf',settings:'Einstellungen'}[tab])+'</h1><p class="sub">Spielgeld · keine echten Zahlungen</p></div></div><nav class="tabs" aria-label="Ansicht">'+Object.entries({accounts:'Konten',actions:'Spielaktionen',cash:'Bankkasse',history:'Verlauf',settings:'Einstellungen'}).map(([k,v])=>'<button data-tab="'+k+'" class="'+(tab===k?'active':'')+'" '+(tab===k?'aria-current="page"':'')+'>'+v+'</button>').join('')+'</nav>'+parkingBanner()+(tab==='accounts'?dashboard():tab==='actions'?actionsView():tab==='cash'?cashView():tab==='history'?historyView():settingsView());
- refreshTransaction();refreshCash();refreshCard();refreshParking();refreshActionButtons();
+ app.innerHTML='<div class="topbar"><div><p class="eyebrow">Laufendes Spiel</p><h1>'+({accounts:'Konten',actions:'Spielaktionen',properties:'Grundstücke',cash:'Bankkasse',history:'Verlauf',settings:'Einstellungen'}[tab])+'</h1><p class="sub">Spielgeld · keine echten Zahlungen</p></div></div><nav class="tabs" aria-label="Ansicht">'+Object.entries({accounts:'Konten',actions:'Spielaktionen',properties:'Grundstücke',cash:'Bankkasse',history:'Verlauf',settings:'Einstellungen'}).map(([k,v])=>'<button data-tab="'+k+'" class="'+(tab===k?'active':'')+'" '+(tab===k?'aria-current="page"':'')+'>'+v+'</button>').join('')+'</nav>'+parkingBanner()+(tab==='accounts'?dashboard():tab==='actions'?actionsView():tab==='properties'?propertiesView():tab==='cash'?cashView():tab==='history'?historyView():settingsView());
+ refreshTransaction();refreshCash();refreshCard();refreshParking();refreshActionButtons();refreshProperty();
 }
 function updateSetupTotal(){const e=document.getElementById('setupTotal');if(e)e.textContent=D.every(v=>Number.isSafeInteger(setup.stock[v]))?fmt(B.sum(setup.stock)):'—'}
 function confirmAction(title,message,button='Bestätigen'){
@@ -220,13 +268,13 @@ function startGame(){
   if(state){confirmAction('Neues Spiel starten?','Das bisherige Spiel mit allen Transaktionen wird ersetzt.','Neues Spiel starten').then(ok=>{if(ok)finishStart(next)});}else finishStart(next);
  }catch(e){document.getElementById('setupError').textContent=e.message}
 }
-function finishStart(next){state=next;setup=null;actionPlayer=null;cardDraft=null;historyFilter='all';cashDraft={type:'cashIn',notes:B.zero()};draft=freshDraft();tab='accounts';persist();render();toast('Spiel gestartet');window.scrollTo(0,0)}
+function finishStart(next){state=next;setup=null;propertySelected=null;actionPlayer=null;cardDraft=null;historyFilter='all';cashDraft={type:'cashIn',notes:B.zero()};draft=freshDraft();tab='accounts';persist();render();toast('Spiel gestartet');window.scrollTo(0,0)}
 function updateNote(v,delta){if(!D.includes(v))return;draft.notes[v]=Math.min(draft.type==='withdraw'?stockLimit(v):B.MAX_COUNT,Math.max(0,(draft.notes[v]||0)+delta));refreshTransaction()}
 function locationFor(id){const el=id==='pot'?document.querySelector('.parking-banner'):id==='cash'||id==='bank'?document.getElementById('transactionPanel'):document.getElementById('account-'+id);const r=el?.getBoundingClientRect();return r?{x:Math.max(30,Math.min(innerWidth-30,r.left+r.width/2)),y:Math.max(30,Math.min(innerHeight-30,r.top+r.height/2))}:{x:innerWidth/2,y:innerHeight/2}}
 function animate(entry,coords){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const layer=document.getElementById('animation');layer.replaceChildren();clearTimeout(animationTimer);
- const notes=['transfer','potIn','potOut','batchOut','batchIn'].includes(entry.type)?B.makeNotes(entry.amount):entry.notes;
+ const notes=(['transfer','potIn','potOut','batchOut','batchIn'].includes(entry.type)||B.PROPERTY_TYPES.includes(entry.type))?B.makeNotes(entry.amount):entry.notes;
  const tokens=[];for(const v of D)for(let j=0;j<Math.min(notes[v]||0,4)&&tokens.length<12;j++)tokens.push(v);
  const start=coords.from,end=coords.to;
  for(const [i,v] of tokens.entries()){
@@ -250,6 +298,7 @@ async function importPhoto(v,file){
  try{const img=new Image();img.src=url;await img.decode();const scale=Math.min(1,700/img.naturalWidth,450/img.naturalHeight);const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);const previous={...photos};photos[v]=canvas.toDataURL('image/jpeg',.84);if(!write(PHOTO_KEY,photos))photos=previous;else toast('Eigenes Foto gespeichert');render()}catch{toast('Bild konnte nicht geladen werden. Bitte JPEG oder PNG verwenden.')}finally{URL.revokeObjectURL(url)}
 }
 app.addEventListener('input',event=>{
+ if(tab==='properties'&&!setup&&event.target.closest('#propertyEntry, #propertyOperations')){refreshProperty();return}
  const e=event.target,d=e.dataset;
  if(setup){
   if(d.player!==undefined){setup.players[Number(d.player)][d.key]=d.key==='balance'?num(e.value):e.value}
@@ -261,6 +310,7 @@ app.addEventListener('input',event=>{
  else if(d.note!==undefined){const v=Number(d.note),n=num(e.value,draft.type==='withdraw'?stockLimit(v):B.MAX_COUNT);draft.notes[v]=Number.isFinite(n)?n:0;refreshTransaction()}
 });
 app.addEventListener('change',event=>{
+ if(tab==='properties'&&!setup&&event.target.closest('#propertyEntry, #propertyOperations')){refreshProperty();return}
  const e=event.target,d=e.dataset;
  if(setup&&d.setup==='count'){const n=Number(e.value);while(setup.players.length<n){const i=setup.players.length;setup.players.push({id:'p'+(i+1),name:'Spieler '+(i+1),color:colors[i],avatar:avatars[i],balance:1500})}setup.players.length=n;render()}
  else if(setup&&d.setup==='cash-mode'){setup.cashUnlimited=e.value==='unlimited';render()}
@@ -277,6 +327,8 @@ app.addEventListener('change',event=>{
 });
 app.addEventListener('click',async event=>{
  const btn=event.target.closest('button');if(!btn||btn.disabled)return;const d=btn.dataset;
+ if(d.propertyId){propertySelected=d.propertyId;render();return}
+ if(d.action==='property-add'||d.action==='property-apply'){await submitProperty(d.action==='property-add');return}
  if(d.tab){tab=d.tab;if(tab==='cash')cashDraft={type:'cashIn',notes:B.zero()};render();window.scrollTo(0,0);return}
  if(d.gameAction){
   if(actionLocked)return;const k=d.gameAction,q=QUICK[k];
