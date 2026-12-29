@@ -10,7 +10,7 @@ Die Spielgrafiken sind eigene Vektorillustrationen mit vereinfachter isometrisch
 | ETH | https://www.zuerich.com/de/besuchen/sehenswuerdigkeiten/hauptgebaeude-der-eth-eidgenoessische-technische-hochschule-zuerich | Monumentale Fassade, Kuppel, Gebäudeflügel |
 | Universität Zürich | https://www.zuerich.com/de/besuchen/sehenswuerdigkeiten/polyterrasse-eidgenoessische-technische-hochschule-und-universitaet | Monumentaler Hauptbau und Turm |
 | Polybahn | https://www.zuerich.com/de/besuchen/sehenswuerdigkeiten/polybahn | Roter Wagen, geneigte Gleise |
-| Rigiblick | https://www.stadt-zuerich.ch/vbz/de/die-vbz/fahrzeuge/bahnen/seilbahn-rigiblick.html | Neue blau-weisse Kabine, Seil und Trasse |
+| Rigiblick | https://www.stadt-zuerich.ch/vbz/de/die-vbz/fahrzeuge/bahnen/seilbahn-rigiblick.html | Neue blau-weisse Kabine (2025), Oberlicht, geneigte Schienen mit Fahrgestell (Standseilbahn) |
 | Tram | https://www.stadt-zuerich.ch/vbz/de/die-vbz/fahrzeuge/trams0.html | Blau-weiss, lange Gelenkform, Oberleitung |
 | Seebad Enge | https://www.stadt-zuerich.ch/de/stadtleben/sport-und-erholung/sport-und-badeanlagen/sommerbaeder/enge.html | Badeplattform auf dem Wasser |
 

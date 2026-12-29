@@ -107,8 +107,28 @@ def vehicle(kind):
     isbus=kind=='stadtbus';ispoly=kind=='polybahn';isrigi=kind=='rigiblick'
     color='red' if ispoly else 'blue'
     if isrigi:
-        cube('Cabin',0,0,.5,1.9,1.25,1.05,'white',.10);cube('Blue belt',0,0,.56,1.93,1.28,.28,'blue',.06);cube('Front glazing',0,-.646,1.02,1.6,.045,.37,'window',.05)
-        cube('Side glazing',.96,0,1.02,.04,1.02,.37,'window',.04);cube('Roof attachment',0,0,1.6,.13,.17,.65,'dark');cube('Cable',0,0,2.25,3.4,.055,.055,'dark');return
+        # The 2025 Rigiblick is a rail funicular, not an aerial gondola.
+        slope=.36
+        cube('Level cabin',0,0,.53,2.2,.96,.99,'white',.085)
+        cube('Blue lower belt',0,0,.53,2.23,.99,.24,'blue',.05)
+        cube('Roof',0,0,1.52,2.15,.95,.09,'white',.055)
+        cube('Theatre-inspired skylight',0,0,1.61,1.18,.57,.10,'glass2',.035)
+        for side in [-1,1]:
+            for x in [-.70,0,.70]:
+                cube('Panoramic side window',x,side*.495,.92,.61,.028,.48,'window',.035)
+            cube('Glazed door seam',.35,side*.512,.78,.025,.025,.64,'white',.005)
+            cube('End windshield',side*1.113,0,.90,.035,.79,.48,'window',.045)
+        # Horizontal floor on a wedge chassis above the inclined rails.
+        x0,x1=-1.03,1.03
+        z0,z1=.20-slope*1.03,.20+slope*1.03
+        mesh('Inclined underframe',[(x0,-.38,z0),(x1,-.38,z1),(x1,-.38,.54),(x0,-.38,.54),(x0,.38,z0),(x1,.38,z1),(x1,.38,.54),(x0,.38,.54)],[(0,3,2,1),(4,5,6,7),(0,1,5,4),(3,7,6,2),(0,4,7,3),(1,2,6,5)],'blue')
+        for y in [-.31,.31]:
+            rail=cube('Inclined rail',0,y,.0,3.5,.045,.045,'dark');rail.location.z=.05;rail.rotation_euler.y=-math.atan(slope)
+            for x in [-.75,.75]:
+                bpy.ops.mesh.primitive_cylinder_add(vertices=20,radius=.12,depth=.10,location=(x,y,.16+x*slope),rotation=(math.pi/2,0,0));finish(bpy.context.object,'dark','Rail wheel')
+        for x in [-1.45,-.96,-.48,0,.48,.96,1.45]:
+            sleeper=cube('Rail sleeper',x,0,.0,.12,.86,.075,'side',.01);sleeper.location.z=x*slope-.015;sleeper.rotation_euler.y=-math.atan(slope)
+        return
     n=1 if ispoly else 2 if isbus else 4;w=1.4 if ispoly else 1.25 if isbus else .85
     for i in range(n):
         x=(i-(n-1)/2)*(w+.08)
@@ -142,7 +162,7 @@ def output(name):
     mn=Vector([min(v[i] for v in corners) for i in range(3)]);mx=Vector([max(v[i] for v in corners) for i in range(3)]);mid=(mn+mx)/2;span=max(mx-mn)
     bpy.ops.object.camera_add(location=mid+Vector((6,-9,6))*span/4);cam=bpy.context.object;cam.rotation_euler=(mid-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.type='ORTHO';bpy.context.view_layer.update(); view=cam.matrix_world.inverted(); projected=[view@v for v in corners]; px=[v.x for v in projected];py=[v.y for v in projected];cam.data.ortho_scale=max(max(px)-min(px),(max(py)-min(py))*480/360)*1.16;cam.location+=cam.matrix_world.to_quaternion()@Vector(((max(px)+min(px))/2,(max(py)+min(py))/2,0))
     scene=bpy.context.scene;scene.camera=cam;scene.render.engine='BLENDER_WORKBENCH';scene.display.shading.light='STUDIO';scene.view_settings.view_transform='Standard';scene.display.shading.studiolight_rotate_z=.6;scene.display.shading.color_type='MATERIAL';scene.display.shading.show_shadows=True;scene.display.shading.show_cavity=True;scene.display.shading.cavity_type='BOTH';scene.render.film_transparent=True;scene.render.resolution_x=480;scene.render.resolution_y=360;scene.render.resolution_percentage=100;scene.render.image_settings.file_format='PNG';scene.render.filepath=str(OUT/'previews'/f'{name}.png');bpy.ops.render.render(write_still=True)
-for name in ['grossmuenster','fraumuenster','st-peter','prime-tower','eth-zuerich','opernhaus','hauptbahnhof','landesmuseum','tram','polybahn','rigiblick','stadtbus']:
+for name in (sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else ['grossmuenster','fraumuenster','st-peter','prime-tower','eth-zuerich','opernhaus','hauptbahnhof','landesmuseum','tram','polybahn','rigiblick','stadtbus']):
     setup()
     if name in ['grossmuenster','fraumuenster','st-peter']:church(name)
     elif name=='prime-tower':tower_prime()
