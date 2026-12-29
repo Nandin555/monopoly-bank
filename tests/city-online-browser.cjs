@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),{chromium,webkit}=require('playwright'),R=require('../city/online/rules');
 (async()=>{
- const browser=await (process.env.BROWSER_ENGINE==='webkit'?webkit:chromium).launch({...(process.env.CHROMIUM?{executablePath:process.env.CHROMIUM}:{}),headless:true,args:['--no-sandbox']});
+ const browser=await (process.env.BROWSER_ENGINE==='webkit'?webkit:chromium).launch({...(process.env.CHROMIUM?{executablePath:process.env.CHROMIUM}:{}),headless:true,...(process.env.BROWSER_ENGINE==='webkit'?{}:{args:['--no-sandbox']})});
  let room;const errors=[];
  const contexts=await Promise.all([1024,390].map((width,i)=>browser.newContext({viewport:{width,height:i?844:768},hasTouch:true})));
  for(const ctx of contexts)await ctx.route('https://hkmhrxxrozqqmhjxsuaa.supabase.co/functions/v1/quartier-online',async route=>{

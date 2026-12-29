@@ -84,7 +84,7 @@ function propertyHTML(id){
   controls='<div class="property-buttons">'+(f.type==='street'?btn('Bauen','BUILD','primary','data-id="'+id+'" '+trial('BUILD'))+btn('Gebäude verkaufen','SELL','secondary','data-id="'+id+'" '+trial('SELL')):'')+(q.mortgaged?btn('Hypothek ablösen','REDEEM','primary','data-id="'+id+'" '+trial('REDEEM')):btn('Verpfänden','MORTGAGE','secondary','data-id="'+id+'" '+trial('MORTGAGE')))+'</div>'+(reasons.length?'<p class="tiny restriction">'+reasons.map(esc).join(' · ')+'</p>':'');
  }
  if(canAct()&&state?.phase==='buy'&&E.current(state).pos===id)controls+='<div class="modal-footer">'+btn('Kaufen','BUY','primary',E.current(state).balance<f.price?'disabled':'')+btn('Versteigern','DECLINE','secondary')+'</div>';
- openModal('property',f.name,'Besitzkarte · '+(D.districts.find(g=>g.id===f.group)?.name|| (f.type==='transit'?'Verkehrslinie':'Versorgung')),'<div class="property-banner" style="--swatch:'+(f.color||'#557e78')+'"><span>'+esc(owner)+'</span><strong>'+fmt(f.price)+'</strong></div><div class="property-art">'+A.propertyArt(f)+'</div><div class="detail-table">'+details+'</div>'+controls+'<div id="propertyError" class="form-error" hidden></div>');
+ openModal('property',f.name,'Besitzkarte · '+(D.districts.find(g=>g.id===f.group)?.name|| (f.type==='transit'?'Verkehrslinie':'Versorgung')),'<div class="property-banner" style="--swatch:'+(f.color||'#557e78')+'"><span>'+esc(owner)+'</span><strong>'+fmt(f.price)+'</strong></div><div class="property-art">'+A.propertyArt(f)+'</div>'+(window.CityLandmarks?.modelLink(id)?'<a class="subtle-link" href="'+window.CityLandmarks.modelLink(id)+'" download>3D-Modell herunterladen (.glb)</a>':'')+'<div class="detail-table">'+details+'</div>'+controls+'<div id="propertyError" class="form-error" hidden></div>');
 }
 function tradeDialog(partner){
  const p=E.player(state,managerId()),others=E.active(state).filter(q=>q!==p),other=others.find(x=>x.id===partner)||others[0];if(!other){toast('Kein Handelspartner verfügbar.');return;}
@@ -179,7 +179,7 @@ function lobbyDialog(s){
 function acceptSnapshot(s,changed){
  onlineConnected=true;
  if(!onlineMode){localGame=state;onlineMode=true;}
- onlineSnapshot=s;sessionStorage.setItem('quartier.online.active','1');
+ onlineSnapshot=s;sessionStorage.setItem('quartier.online.active','1');if(new URLSearchParams(location.search).has('join')){const u=new URL(location.href);u.searchParams.delete('join');history.replaceState(null,'',u);}
  if(!s.game){if(changed||modalType!=='lobby')lobbyDialog(s);return;}
  if(!shown||!state||state.id!==s.game.id){state=s.game;closeModal();showGame();return;}
  if(busy){pendingSnapshot=s;return;}
@@ -204,6 +204,6 @@ document.addEventListener('click',async e=>{
  if(b.dataset.counter){counter=onlineSnapshot.offers.find(o=>o.id===b.dataset.counter);if(!counter)return;tradeDialog(counter.from);$('trade-give-cash').value=counter.cashTake;$('trade-take-cash').value=counter.cashGive;document.querySelectorAll('[data-trade-prop],[data-trade-card]').forEach(el=>{const group=el.hasAttribute('data-trade-prop')?'prop':'card',side=el.getAttribute('data-trade-'+group),list=group==='prop'?(side==='give'?counter.take:counter.give):(side==='give'?counter.takeCards:counter.giveCards);el.checked=list.includes(group==='prop'?Number(el.value):el.value);});return;}
 },true);
 load();loadPrefs();renderBoard(null,true);renderWelcome();
-const invite=new URLSearchParams(location.search).get('join');if(invite)onlineMenu(invite);else if(sessionStorage.getItem('quartier.online.active')&&getClient().code){getClient().enter('SNAPSHOT',{}).catch(e=>{toast(e.message);onlineMenu();});}
+const invite=new URLSearchParams(location.search).get('join');if(sessionStorage.getItem('quartier.online.active')&&getClient().code&&(!invite||invite===getClient().code)){getClient().enter('SNAPSHOT',{}).catch(e=>{toast(e.message);onlineMenu(invite||'');});}else if(invite)onlineMenu(invite);
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('../sw.js').catch(()=>{});
 })();

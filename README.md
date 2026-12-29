@@ -83,7 +83,7 @@ Entwicklungstests: `node --test tests/bank.test.cjs free-parking.test.cjs tests/
 
 ## Zürich Online (v3)
 
-The local bank and digital game retain their existing storage keys, field IDs and economic rules. The Zürich edition uses original isometric vector miniatures and adds six animal pieces while retaining the eight original IDs. The four transit assets are Tram Zürich, Polybahn, Seilbahn Rigiblick and Stadtbus Zürich. Refer to `city/art/REFERENCES.md` for architectural references and limitations.
+The local bank and digital game retain their existing storage keys, field IDs and economic rules. The Zürich edition uses original isometric vector miniatures, twelve downloadable GLB models with rendered WebP cards, and adds six animal pieces while retaining the eight original IDs. The four transit assets are Tram Zürich, Polybahn, Seilbahn Rigiblick and Stadtbus Zürich. Refer to `city/art/REFERENCES.md` for architectural references and limitations.
 
 Online rooms use a separate Supabase Edge Function and service-only tables. Guest identity is a random 256-bit local session secret; only its SHA-256 hash is stored in the room. The room code is an invitation, not an identity. Each state-changing request is checked against a room revision. A single conditional PostgreSQL update commits the complete game, offer and action receipts together. Clients automatically fetch authenticated snapshots every 1.6 seconds; animations are locally reproduced from the authoritative state. This is automatic polling, not a WebSocket-based Realtime subscription. Local and online state are distinct; online requires internet.
 

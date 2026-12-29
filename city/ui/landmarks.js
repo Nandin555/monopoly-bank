@@ -80,6 +80,8 @@ function district(id){switch(id){
 const models={4:()=>transit('tram'),12:()=>transit('poly'),19:()=>grand('eth'),21:()=>church('gross'),22:()=>church('frau'),24:()=>transit('rigi'),25:()=>church('peter'),31:museum,35:()=>grand('hb'),36:()=>transit('bus'),39:prime};
 function model(id){return '<ellipse cx="72" cy="84" rx="59" ry="9" fill="#3c5148" opacity=".20"/>'+(models[id]?models[id]():district(id));}
 const available=id=>[1,2,4,5,6,8,11,12,13,14,15,17,18,19,21,22,24,25,26,28,29,31,33,34,35,36,38,39].includes(id);
-function card(f){return '<svg viewBox="0 0 320 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+root.CityArt.esc(f.name)+' – Miniatur"><rect width="320" height="160" rx="14" fill="#dce4db"/><path d="M0 116Q150 65 320 105v55H0Z" fill="#b6c7ad"/><path d="M0 143Q100 123 320 135" fill="none" stroke="#f2eee0" stroke-width="4"/>'+g(60,15,1.55,model(f.id))+'</svg>';}
-root.CityLandmarks={model,available,card};
+const meshNames={4:'tram',12:'polybahn',19:'eth-zuerich',21:'grossmuenster',22:'fraumuenster',24:'rigiblick',25:'st-peter',26:'opernhaus',31:'landesmuseum',35:'hauptbahnhof',36:'stadtbus',39:'prime-tower'};
+function modelLink(id){return meshNames[id]?'./art/models/'+meshNames[id]+'.glb':null;}
+function card(f){return '<svg viewBox="0 0 320 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+root.CityArt.esc(f.name)+' – Miniatur"><rect width="320" height="160" rx="14" fill="#dce4db"/><path d="M0 116Q150 65 320 105v55H0Z" fill="#b6c7ad"/><path d="M0 143Q100 123 320 135" fill="none" stroke="#f2eee0" stroke-width="4"/>'+ (meshNames[f.id]?'<image href="./art/previews/'+meshNames[f.id]+'.webp" x="30" y="0" width="260" height="160" preserveAspectRatio="xMidYMid meet"/>':g(60,15,1.55,model(f.id)))+'</svg>';}
+root.CityLandmarks={model,available,card,modelLink};
 })(window);
