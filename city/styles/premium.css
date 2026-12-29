@@ -238,3 +238,24 @@ input[type=checkbox]{min-height:18px}
 :root[data-motion="fast"] .card-reveal{animation-duration:.24s}
 :root[data-motion="slow"] .card-reveal{animation-duration:.59s}
 .flying-card.property-transfer{background:linear-gradient(130deg,#e9d9a8,#cfa66d);color:#293d35;border-color:#866c3c;width:116px;font-size:12px;text-transform:none}
+
+/* Narrow phone: the navigation and content must shrink, not the individual player cards. */
+@media(max-width:740px){
+ .topbar{width:100%;max-width:100%;flex-wrap:wrap}
+ .top-actions{min-width:0;flex:1 1 0;max-width:100%;flex-wrap:wrap}
+ .game-layout{align-items:stretch;max-width:100%;min-width:0}
+ #players,.player-panel,.board-panel,.action-panel,#actions,.mini-panel,.board-top,.board-bottom{min-width:0;max-width:100%}
+ #players{max-width:100%;overflow-x:auto;overflow-y:hidden}
+ .board-top>span{min-width:0;flex:1 1 0}
+ #actions{width:100%}
+ .action-card,.mini-panel{max-width:100%;overflow-wrap:anywhere}
+ .recent-item>span{min-width:0;overflow-wrap:anywhere}
+}
+@media(max-width:420px){
+ .topbar{gap:4px;justify-content:space-between}
+ .top-actions{flex:1 1 100%;justify-content:space-between;gap:4px}
+ .topbar .top-link{max-width:none;flex:1}
+ .topbar button{flex:0 1 auto}
+ .board-tools{gap:2px}
+ .board-tools button{min-width:44px}
+}
