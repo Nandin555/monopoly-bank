@@ -56,8 +56,10 @@ function transact(state,request){
  const adjust=(id,delta)=>{const p=player(next,id);demand(integer(p.balance+delta,MAX_BALANCE),delta<0?'Nicht genügend Kontoguthaben.':'Der technisch exakt darstellbare Zahlenbereich ist überschritten.');p.balance+=delta;changes.balances[id]=delta};
  if(type==='potIn'||type==='potOut'){
   demand(type==='potIn'?to==='pot'&&from!=='bank'&&from!=='pot':from==='pot'&&to!=='bank'&&to!=='pot','Ungültige Parkplatzbuchung.');
-  if(type==='potIn'){adjust(from,-amount);demand(integer(next.pot+amount,MAX_BALANCE),'Topf ist voll.');next.pot+=amount;changes.pot=amount;}
-  else{adjust(to,amount);next.pot=0;changes.pot=-amount;}
+  const physical=type==='potIn'?from==='cash':to==='cash';
+  if(physical){demand(notesValid(notes)&&sum(notes)===amount,'Die Scheine stimmen nicht mit dem Betrag überein.');if(!next.cashUnlimited){const sign=type==='potIn'?1:-1;for(const v of VALUES){const n=next.stock[v]+sign*notes[v];demand(integer(n,MAX_COUNT),'Nicht genügend passende Scheine.');next.stock[v]=n;changes.stock[v]=sign*notes[v];}}}
+  if(type==='potIn'){if(!physical)adjust(from,-amount);demand(integer(next.pot+amount,MAX_BALANCE),'Topf ist voll.');next.pot+=amount;changes.pot=amount;}
+  else{if(!physical)adjust(to,amount);next.pot=0;changes.pot=-amount;}
  }else if(type!=='transfer'){
   demand(notesValid(notes)&&sum(notes)===amount,'Die ausgewählten Scheine stimmen nicht mit dem Betrag überein.');
   if(type==='deposit'){demand(from==='cash'&&to!=='bank','Ungültige Einzahlung.');adjust(to,amount)}
