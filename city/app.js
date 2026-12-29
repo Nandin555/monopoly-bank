@@ -5,7 +5,12 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=E.format,wait=ms=>new Promise(r=>setTimeout(r,ms)),tok=p=>D.tokens.find(t=>t.id===p.token)||D.tokens[0];
 let state=null,busy=false,shown=false,toastTimer,modalType='',zoom=1,setupRows=[],setupOptions={...E.defaults},storageOK=true,storageError='',audioContext,saveKnown=null,setupPicker=-1,inspected=null,activeController=null;
 let prefs={theme:'dark',speed:'normal',effects:true,sound:false,vibration:false};
-let hasPrefs=false;
+let hasPrefs=false,onlineMode=false,localGame=null,onlineConnected=false,onlineSnapshot=null,onlineClient=null,pendingSnapshot=null;
+const ownId=()=>onlineSnapshot?.me;
+const decisionId=()=>state?.phase==='auction'?state.auction.turn:E.actor(state)?.id;
+const canAct=()=>!onlineMode||(onlineConnected&&ownId()===decisionId());
+const managerId=()=>onlineMode?ownId():E.actor(state)?.id;
+
 function loadPrefs(){try{const raw=JSON.parse(localStorage.getItem(UIKEY));if(raw&&['dark','light','system'].includes(raw.theme)&&['slow','normal','fast','off'].includes(raw.speed)){prefs={...prefs,...raw};hasPrefs=true;}}catch{}if(!hasPrefs&&state){prefs.speed=state.settings.animations?'normal':'off';prefs.sound=!!state.settings.sound;prefs.vibration=!!state.settings.vibration;}applyPrefs();}
 function applyPrefs(){document.documentElement.dataset.theme=prefs.theme==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):prefs.theme;document.documentElement.dataset.motion=prefs.speed;}
 function savePrefs(){try{localStorage.setItem(UIKEY,JSON.stringify(prefs));hasPrefs=true;}catch{toast('Darstellung konnte nicht gespeichert werden.');}applyPrefs();}
@@ -13,19 +18,20 @@ matchMedia('(prefers-color-scheme: light)').addEventListener?.('change',applyPre
 function toast(message){const t=$('toast');t.textContent=message;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,3800);}
 function load(){try{const raw=localStorage.getItem(KEY);saveKnown=raw;if(raw){const s=JSON.parse(raw);E.validate(s);state=s;}}catch(e){storageOK=false;storageError='Ein digitaler Spielstand lässt sich nicht laden. Er wird nicht automatisch ersetzt.';}}
 function save(s){
+ if(onlineMode)return;
  try{localStorage.setItem(KEY,JSON.stringify(s));saveKnown=JSON.stringify(s);storageOK=true;storageError='';}catch{storageOK=false;storageError='Speichern nicht möglich. Dieser Spielstand bleibt nur bis zum Schliessen geöffnet.';toast(storageError);}
 }
-function checkStale(){try{const raw=localStorage.getItem(KEY);if(raw!==saveKnown&&raw){const latest=JSON.parse(raw);E.validate(latest);state=latest;saveKnown=raw;render();toast('Spielstand wurde in einem anderen Tab geändert. Bitte Aktion erneut wählen.');return false;}}catch{toast('Der gespeicherte Spielstand ist beschädigt. Bitte lade die Seite neu.');return false;}return true;}
-window.addEventListener('storage',e=>{if(e.key!==KEY||busy||!e.newValue)return;try{const latest=JSON.parse(e.newValue);E.validate(latest);state=latest;saveKnown=e.newValue;renderWelcome();if(shown)render();toast('Digitaler Spielstand aus anderem Tab übernommen.');}catch{}});
+function checkStale(){if(onlineMode)return onlineConnected;try{const raw=localStorage.getItem(KEY);if(raw!==saveKnown&&raw){const latest=JSON.parse(raw);E.validate(latest);state=latest;saveKnown=raw;render();toast('Spielstand wurde in einem anderen Tab geändert. Bitte Aktion erneut wählen.');return false;}}catch{toast('Der gespeicherte Spielstand ist beschädigt. Bitte lade die Seite neu.');return false;}return true;}
+window.addEventListener('storage',e=>{if(onlineMode||e.key!==KEY||busy||!e.newValue)return;try{const latest=JSON.parse(e.newValue);E.validate(latest);state=latest;saveKnown=e.newValue;renderWelcome();if(shown)render();toast('Digitaler Spielstand aus anderem Tab übernommen.');}catch{}});
 function reduce(){return prefs.speed==='off'||!state?.settings.animations||matchMedia('(prefers-reduced-motion: reduce)').matches;}
 function effectSound(type='click'){
  if(!prefs.sound)return;
  try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;audioContext=audioContext||new A();audioContext.resume().catch(()=>{});const o=audioContext.createOscillator(),g=audioContext.createGain(),t=audioContext.currentTime;const spec={coin:[720,1050,.11,'sine'],roll:[180,90,.12,'triangle'],land:[100,65,.09,'triangle'],step:[240,105,.05,'triangle'],card:[360,170,.12,'triangle'],build:[380,650,.14,'sine'],error:[155,95,.16,'sine'],click:[220,130,.08,'triangle']}[type]||[220,130,.08,'triangle'];o.type=spec[3];o.frequency.setValueAtTime(spec[0],t);o.frequency.exponentialRampToValueAtTime(spec[1],t+spec[2]);g.gain.setValueAtTime(.04,t);g.gain.exponentialRampToValueAtTime(.001,t+spec[2]);o.connect(g).connect(audioContext.destination);o.start(t);o.stop(t+spec[2]+.01);}catch{}
 }
 function vibrate(){if(prefs.vibration&&navigator.vibrate)navigator.vibrate(30);}
-function renderWelcome(){ $('continueBtn').hidden=!state;$('welcomeSave').textContent=storageError||(state?'Gespeichert: Runde '+state.round+' · '+state.players.length+' Spieler · '+E.current(state).name+' am Zug':'Kein Login. Spielstände bleiben auf deinem Gerät.');}
+function renderWelcome(){ $('continueBtn').hidden=onlineMode||!state;$('welcomeSave').textContent=storageError||(state?'Gespeichert: Runde '+state.round+' · '+state.players.length+' Spieler · '+E.current(state).name+' am Zug':'Kein Login. Spielstände bleiben auf deinem Gerät.');}
 function showGame(){if(!state)return;shown=true;inspected=null;$('previewBoard').innerHTML='';zoomTo(1);$('welcome').hidden=true;$('game').hidden=false;$('homeBtn').hidden=false;render();}
-function showHome(){if(busy)return;shown=false;$('board').innerHTML='';renderBoard(null,true);$('game').hidden=true;$('welcome').hidden=false;$('homeBtn').hidden=true;renderWelcome();}
+function showHome(){if(busy)return;if(onlineMode){onlineClient?.stop();sessionStorage.removeItem('quartier.online.active');onlineMode=false;onlineSnapshot=null;state=localGame;localGame=null;pendingSnapshot=null;}shown=false;$('board').innerHTML='';renderBoard(null,true);$('game').hidden=true;$('welcome').hidden=false;$('homeBtn').hidden=true;renderWelcome();}
 function openModal(type,title,subtitle,body){modalType=type;$('modalBody').innerHTML='<header class="modal-head"><div><h2>'+esc(title)+'</h2>'+(subtitle?'<p>'+esc(subtitle)+'</p>':'')+'</div><button class="close-modal ghost" data-close aria-label="Schliessen">×</button></header>'+body;if(!$('modal').open){if(typeof $('modal').showModal==='function')$('modal').showModal();else $('modal').setAttribute('open','');}}
 function closeModal(){if(typeof $('modal').close==='function')$('modal').close();else $('modal').removeAttribute('open');modalType='';}
 function chosenTokenOptions(selected){return D.tokens.map(t=>'<option value="'+t.id+'"'+(t.id===selected?' selected':'')+'>'+esc(t.icon+' '+t.name)+'</option>').join('');}
@@ -42,10 +48,10 @@ function who(id){return id==='bank'?'Bank':id==='park'?'Freies Parken':E.player(
 function historyHTML(entries){return entries.length?entries.map(h=>'<div class="recent-item"><span>'+esc(h.reason)+'<small>'+esc(who(h.from))+' → '+esc(who(h.to))+'</small></span><b>'+fmt(h.amount)+'</b></div>').join(''):'<p class="tiny">Noch keine Buchungen.</p>';}
 function renderPlayers(){
  const p=E.current(state),a=E.actor(state),bidder=state.phase==='auction'?state.auction.turn:null;$('roundLabel').textContent='Runde '+state.round;$('turnInfo').textContent=p.name+' · '+D.board[p.pos].name;
- $('players').innerHTML=state.players.map(q=>'<button type="button" class="player-card '+(q===p?'active ':'')+(q.out?'out ':'')+(q.id===bidder?'bidder ':'')+(state.phase==='debt'&&q===a?'debtor ':'')+'" data-player="'+q.id+'" data-inspect="'+q.id+'" aria-label="'+esc(q.name+', '+fmt(q.balance)+', '+D.board[q.pos].name)+'" style="--player-color:'+tok(q).color+'"><div class="player-top"><span class="player-token">'+A.tokenSVG(q.token,tok(q).color)+'</span><span class="player-name">'+esc(q.name)+'</span></div><div class="balance" data-balance="'+q.id+'">'+fmt(q.balance)+'</div><div class="player-meta">'+(q===p?'<span class="player-tag">Am Zug</span>':'')+(q.id===bidder?'<span class="role-tag">Bietet</span>':'')+(state.phase==='debt'&&q===a?'<span class="role-tag">Schuldner</span>':'')+'<span>'+E.own(state,q).length+' Besitz</span>'+(q.detained?'<span>· Kontrolle</span>':'')+(q.out?'<span>· Ausgeschieden</span>':'')+'</div><span class="player-place">'+esc(D.board[q.pos].name)+'</span></button>').join('');
+ $('players').innerHTML=state.players.map(q=>'<button type="button" class="player-card '+(q===p?'active ':'')+(q.out?'out ':'')+(q.id===bidder?'bidder ':'')+(state.phase==='debt'&&q===a?'debtor ':'')+'" data-player="'+q.id+'" data-inspect="'+q.id+'" aria-label="'+esc(q.name+', '+fmt(q.balance)+', '+D.board[q.pos].name)+'" style="--player-color:'+tok(q).color+'"><div class="player-top"><span class="player-token">'+A.tokenSVG(q.token,tok(q).color)+'</span><span class="player-name">'+esc(q.name)+'</span></div><div class="balance" data-balance="'+q.id+'">'+fmt(q.balance)+'</div><div class="player-meta">'+(q===p?'<span class="player-tag">Am Zug</span>':'')+(onlineMode?'<span>'+ (q.id===ownId()?'Du · ':'')+(onlineSnapshot.members.find(m=>m.id===q.id)?.online?'Verbunden':'Getrennt')+'</span>':'')+(q.id===bidder?'<span class="role-tag">Bietet</span>':'')+(state.phase==='debt'&&q===a?'<span class="role-tag">Schuldner</span>':'')+'<span>'+E.own(state,q).length+' Besitz</span>'+(q.detained?'<span>· Kontrolle</span>':'')+(q.out?'<span>· Ausgeschieden</span>':'')+'</div><span class="player-place">'+esc(D.board[q.pos].name)+'</span></button>').join('');
  $('parkTotal').textContent=state.settings.park?fmt(state.pot):'Aus';
 }
-function btn(text,type,css='primary cta',extra=''){return '<button class="'+css+'" data-act="'+type+'" '+extra+' '+(busy?'disabled':'')+'>'+text+'</button>';}
+function btn(text,type,css='primary cta',extra=''){return '<button class="'+css+'" data-act="'+type+'" '+extra+' '+(busy||!canAct()?'disabled':'')+'>'+text+'</button>';}
 function actionView(){
  const p=E.current(state),f=D.board[p.pos],q=state.properties[f.id],phase=state.phase;let text='',title='',body='';
  switch(phase){
@@ -57,11 +63,11 @@ function actionView(){
   case 'finished':title=who(state.winner)+' gewinnt!';text='Alle anderen Spieler sind ausgeschieden. Deine Runde wurde gespeichert.';body='<button class="primary cta" data-home>Zum Hauptmenü</button>';break;
   default:title=state.extra?'Pasch!':f.name;text=state.message;body=btn(state.extra?'Zusätzlichen Wurf starten':'Zug beenden','END');break;
  }
- const managing=['roll','end','debt'].includes(phase);
- $('actions').innerHTML='<div class="action-card"><div class="badge">'+(phase==='finished'?'Spiel beendet':phase==='debt'?'Schuldenverwaltung':phase==='auction'?'Auktion':esc(p.name)+' · Runde '+state.round)+'</div><h2>'+esc(title)+'</h2><p>'+esc(text)+'</p>'+body+(managing?'<button class="ghost" data-trade>Handel</button><button class="ghost" data-transfer>Geld senden</button>':'')+'</div>';
- const manager=E.player(state,inspected)||(phase==='finished'?p:E.actor(state));
+ const managing=['roll','end','debt'].includes(phase)&&canAct();
+ $('actions').innerHTML='<div class="action-card"><div class="badge">'+(phase==='finished'?'Spiel beendet':phase==='debt'?'Schuldenverwaltung':phase==='auction'?'Auktion':esc(p.name)+' · Runde '+state.round)+'</div><h2>'+esc(title)+'</h2><p>'+esc(text)+'</p>'+body+(managing?'<button class="ghost" data-trade>Handel</button><button class="ghost" data-transfer>Geld senden</button>':'')+(onlineMode?'<div class="online-status">'+(onlineConnected?'Online · '+(canAct()?'Du entscheidest':'Wartet auf '+esc(who(decisionId()))):'Verbindung unterbrochen')+'</div><button class="secondary" data-online-offers>Handelsangebote ('+onlineSnapshot.offers.filter(o=>o.status==='open').length+')</button>':'')+'</div>';
+ const manager=E.player(state,inspected)||(onlineMode?E.player(state,ownId()):(phase==='finished'?p:E.actor(state)));
  const properties=E.own(state,manager);
- $('portfolio').innerHTML='<div class="panel-title"><h3>'+esc(manager.name)+' · Besitz</h3><span class="mini">'+properties.length+'</span></div><div class="portfolio-list">'+(properties.length?properties.map(f=>{const prop=state.properties[f.id];return '<button class="portfolio-item" data-property="'+f.id+'" style="--swatch:'+(f.color||'#8ca6a2')+'"><i></i><b>'+esc(f.name)+'</b><span>'+(prop.mortgaged?'Hypothek':prop.buildings===5?'Hotel':prop.buildings?prop.buildings+' Häuser':'Miete '+fmt(E.rent(state,f.id)))+'</span></button>';}).join(''):'<span class="muted">Noch keine Grundstücke.</span>')+'</div><p class="tiny">Bankbestand: '+state.houses+' Häuser · '+state.hotels+' Hotels · '+manager.permits.length+' Freigabekarte(n)</p>';
+ $('portfolio').innerHTML='<div class="panel-title"><h3>'+esc(manager.name)+' · Besitz</h3><span class="mini">'+properties.length+'</span>'+(onlineMode&&manager.id!==ownId()?'<button class="text-btn" data-inspect="'+ownId()+'">Mein Besitz</button>':'')+'</div><div class="portfolio-list">'+(properties.length?properties.map(f=>{const prop=state.properties[f.id];return '<button class="portfolio-item" data-property="'+f.id+'" style="--swatch:'+(f.color||'#8ca6a2')+'"><i></i><b>'+esc(f.name)+'</b><span>'+(prop.mortgaged?'Hypothek':prop.buildings===5?'Hotel':prop.buildings?prop.buildings+' Häuser':'Miete '+fmt(E.rent(state,f.id)))+'</span></button>';}).join(''):'<span class="muted">Noch keine Grundstücke.</span>')+'</div><p class="tiny">Bankbestand: '+state.houses+' Häuser · '+state.hotels+' Hotels · '+manager.permits.length+' Freigabekarte(n)</p>';
  $('recent').innerHTML=historyHTML(state.history.slice(0,4));
 }
 function render(){if(!state)return;renderWelcome();if(!shown)return;renderPlayers();renderBoard(state);drawDice(state.dice);$('diceLabel').textContent=state.revision?'Wurf '+state.dice.join(' + ')+' = '+state.dice.reduce((a,b)=>a+b,0)+(state.extra?' · Pasch!':''):'Bereit zum Würfeln';actionView();}
@@ -73,17 +79,17 @@ function propertyHTML(id){
  if(f.type==='street'){details+=f.rents.map((r,i)=>row(['Grundmiete','1 Haus','2 Häuser','3 Häuser','4 Häuser','Hotel'][i],fmt(r))).join('')+row('Gebäude je Stufe',fmt(f.build))+row('Gebäude',q?.buildings===5?'Hotel':String(q?.buildings||0));}
  else if(f.type==='transit')details+=row('1 / 2 / 3 / 4 Linien','24 / 48 / 96 / 192');else details+=row('1 / 2 Werke','4× / 9× Würfelsumme');
  details+=row('Hypothekenwert',fmt(f.mortgage))+row('Ablösung',fmt(f.mortgage+Math.ceil(f.mortgage*(state?.settings.interest??10)/100)))+row('Status',q?.mortgaged?'Belastet':'Unbelastet');
- let controls='';if(state&&q?.owner===E.actor(state)?.id&&['roll','end','debt'].includes(state.phase)){
-  const reasons=[];const trial=type=>{try{E.dispatch(state,{type,id});return '';}catch(e){if(!reasons.includes(e.message))reasons.push(e.message);return 'disabled title="'+esc(e.message)+'"';}};
+ let controls='';if(state&&q?.owner===managerId()&&canAct()&&['roll','end','debt'].includes(state.phase)){
+  const reasons=[];const trial=type=>{if(onlineMode)return '';try{E.dispatch(state,{type,id});return '';}catch(e){if(!reasons.includes(e.message))reasons.push(e.message);return 'disabled title="'+esc(e.message)+'"';}};
   controls='<div class="property-buttons">'+(f.type==='street'?btn('Bauen','BUILD','primary','data-id="'+id+'" '+trial('BUILD'))+btn('Gebäude verkaufen','SELL','secondary','data-id="'+id+'" '+trial('SELL')):'')+(q.mortgaged?btn('Hypothek ablösen','REDEEM','primary','data-id="'+id+'" '+trial('REDEEM')):btn('Verpfänden','MORTGAGE','secondary','data-id="'+id+'" '+trial('MORTGAGE')))+'</div>'+(reasons.length?'<p class="tiny restriction">'+reasons.map(esc).join(' · ')+'</p>':'');
  }
- if(state?.phase==='buy'&&E.current(state).pos===id)controls+='<div class="modal-footer">'+btn('Kaufen','BUY','primary',E.current(state).balance<f.price?'disabled':'')+btn('Versteigern','DECLINE','secondary')+'</div>';
+ if(canAct()&&state?.phase==='buy'&&E.current(state).pos===id)controls+='<div class="modal-footer">'+btn('Kaufen','BUY','primary',E.current(state).balance<f.price?'disabled':'')+btn('Versteigern','DECLINE','secondary')+'</div>';
  openModal('property',f.name,'Besitzkarte · '+(D.districts.find(g=>g.id===f.group)?.name|| (f.type==='transit'?'Verkehrslinie':'Versorgung')),'<div class="property-banner" style="--swatch:'+(f.color||'#557e78')+'"><span>'+esc(owner)+'</span><strong>'+fmt(f.price)+'</strong></div><div class="property-art">'+A.propertyArt(f)+'</div><div class="detail-table">'+details+'</div>'+controls+'<div id="propertyError" class="form-error" hidden></div>');
 }
 function tradeDialog(partner){
- const p=E.actor(state),others=E.active(state).filter(q=>q!==p),other=others.find(x=>x.id===partner)||others[0];if(!other){toast('Kein Handelspartner verfügbar.');return;}
+ const p=E.player(state,managerId()),others=E.active(state).filter(q=>q!==p),other=others.find(x=>x.id===partner)||others[0];if(!other){toast('Kein Handelspartner verfügbar.');return;}
  const side=(person,key)=>'<div class="trade-box"><div class="trade-person">'+A.tokenSVG(person.token,tok(person).color)+'<div><h3>'+esc(person.name)+'</h3><b>'+fmt(person.balance)+'</b></div></div><label>Geldbetrag<input type="number" inputmode="numeric" min="0" step="1" id="trade-'+key+'-cash" value="0"></label><p class="tiny">Grundstücke und Freigabekarten</p><div class="checklist">'+E.own(state,person).map(f=>'<label><input type="checkbox" data-trade-prop="'+key+'" value="'+f.id+'">'+esc(f.name)+(state.properties[f.id].mortgaged?' · Hypothek':'')+'</label>').join('')+person.permits.map(id=>'<label><input type="checkbox" data-trade-card="'+key+'" value="'+esc(id)+'">Freigabekarte</label>').join('')+'</div></div>';
- openModal('trade','Handelsangebot','Beide Seiten wählen ihre Gegenleistungen. Belastete Grundstücke kosten bei Übernahme eine Zinsgebühr.','<label>Handelspartner<select id="tradePartner">'+others.map(q=>'<option value="'+q.id+'" '+(q===other?'selected':'')+'>'+esc(q.name)+'</option>').join('')+'</select></label><div class="pair">'+side(p,'give')+side(other,'take')+'</div><div id="tradeError" class="form-error" hidden></div><p class="tiny">Bebaute Quartiere müssen vor dem Handel geräumt werden. Beide Spieler müssen dem Angebot zustimmen.</p><div class="modal-footer"><button data-close class="secondary">Ablehnen</button><button class="primary" data-trade-confirm>Beide bestätigen</button></div>');
+ openModal('trade','Handelsangebot','Beide Seiten wählen ihre Gegenleistungen. Belastete Grundstücke kosten bei Übernahme eine Zinsgebühr.','<label>Handelspartner<select id="tradePartner">'+others.map(q=>'<option value="'+q.id+'" '+(q===other?'selected':'')+'>'+esc(q.name)+'</option>').join('')+'</select></label><div class="pair">'+side(p,'give')+side(other,'take')+'</div><div id="tradeError" class="form-error" hidden></div><p class="tiny">Bebaute Quartiere müssen vor dem Handel geräumt werden. Beide Spieler müssen dem Angebot zustimmen.</p><div class="modal-footer"><button data-close class="secondary">Ablehnen</button><button class="primary" data-trade-confirm>'+(onlineMode?'Angebot senden':'Beide bestätigen')+'</button></div>');
 }
 function transferDialog(){const p=E.actor(state);openModal('transfer','Geld senden',p.name+' überweist Spielgeld.','<label>Empfänger<select id="transferTo">'+E.active(state).filter(q=>q!==p).map(q=>'<option value="'+q.id+'">'+esc(q.name)+'</option>').join('')+'</select></label><label style="margin-top:10px">Betrag<input type="number" id="transferAmount" inputmode="numeric" min="1" step="1"></label><div id="transferError" class="form-error" hidden></div><div class="modal-footer"><button class="secondary" data-close>Abbrechen</button><button class="primary" data-transfer-confirm>Senden</button></div>');}
 function rulesDialog(){openModal('rules','Spielregeln','Quartier ist ein eigenständiges Stadt- und Grundstücksspiel. Alle Beträge sind Spielgeld.','<div class="stack"><h3>Spielablauf</h3><p>Würfle, ziehe im Kreis und führe die Aktion des Feldes aus. Ein Pasch ermöglicht einen weiteren Wurf. Drei Pasche nacheinander führen zur Kontrollstation. Beim Überschreiten des Stadttors wird das Rundengehalt gutgeschrieben.</p><h3>Besitz und Gebäude</h3><p>Freie Grundstücke kannst du kaufen oder versteigern. Fremde Grundstücke kosten Miete. Alle Strassen eines Quartiers verdoppeln die unbebaute Grundmiete; mit Gebäuden gilt die Mietstaffel. Baue und verkaufe gleichmässig, maximal vier Häuser oder ein Hotel. Verkaufserlös: die Hälfte der Baukosten. Der Bestand ist begrenzt.</p><h3>Hypotheken, Handel & Schulden</h3><p>Verpfände ein unbebautes Grundstück, um Spielgeld zu erhalten. Belastete Grundstücke werfen keine Miete ab. Ablösen kostet den Hypothekenwert plus Zins. Beim Handel belasteter Grundstücke zahlt der neue Besitzer die Zinsgebühr; bei Insolvenz werden belastete Grundstücke mit der Hypothek übertragen. Bankrott führt zur Liquidation und zum Ausscheiden, falls die offene Zahlung danach noch nicht möglich ist.</p><h3>Kontrolle und Sonderfelder</h3><p>Zur Freigabe brauchst du einen Pasch, einen Ausweis oder die Gebühr. Nach dem dritten erfolglosen Versuch wird die Gebühr fällig und du ziehst weiter. Steuern und optional weitere Gebühren landen im Parktopf. Auf Freiem Parken wird dieser vollständig ausgezahlt. Die Stadtpost und Stadtleben-Karten haben eigene Effekte.</p><h3>Versteigerungen</h3><p>Alle aktiven Spieler geben nacheinander Gebote ab oder steigen aus. Das höchste finanzierbare Gebot gewinnt. Wenn alle ablehnen, bleibt das Grundstück frei.</p></div>');}
@@ -94,9 +100,13 @@ function settingsDialog(){
 function fieldsDialog(){openModal('fields','Alle Spielfelder','Wähle ein Feld für die vollständigen Informationen.','<div class="field-list">'+D.board.map(f=>'<button data-property="'+f.id+'"><span style="background:'+(f.color||'#95aa9a')+'"></span><b>'+esc(f.name)+'</b><small>'+(f.price?fmt(f.price):'Sonderfeld')+'</small></button>').join('')+'</div>');}
 function historyDialog(){openModal('history','Transaktionsverlauf','Neueste Buchungen zuerst.',historyHTML(state.history));}
 async function perform(a,origin=''){
+ if(onlineMode){if(busy||!onlineConnected)return;try{if(a.type==='TRADE'){const {other,...terms}=a;await onlineClient.act({...terms,type:counter?'COUNTER':'OFFER',to:other,offerId:counter?.id});counter=null;closeModal();toast('Angebot versendet.');}else{if(!canAct())throw Error('Du bist nicht am Zug.');delete a.dice;await onlineClient.act(a);}}catch(e){toast(e.message);}return;}
  if(!state||busy||!checkStale())return;let next;
  try{next=E.dispatch(state,a);}catch(e){effectSound('error');const output=$((origin?origin:'property')+'Error');if(output&&$('modal').open){output.hidden=false;output.textContent=e.message;}else toast(e.message);return;}
- const prev=state,before=modalType;busy=true;state=next;save(next);inspected=null;
+ await present(next,a);
+}
+async function present(next,a){
+ const prev=state,before=modalType;busy=true;state=next;save(next);if(!onlineMode)inspected=null;
  // Commit exactly once before presentation. Never render next-phase actions while moving.
  if($('modal').open)closeModal();
  $('game').setAttribute('aria-busy','true');
@@ -114,7 +124,8 @@ async function perform(a,origin=''){
  }catch(e){console.warn('Animation beendet:',e.message);}finally{
   c.close();activeController=null;busy=false;$('game').removeAttribute('aria-busy');$('effectsLayer').replaceChildren();render();
  }
- if(before==='property'&&['BUILD','SELL','MORTGAGE','REDEEM'].includes(a.type))propertyHTML(a.id);
+ if(!onlineMode&&before==='property'&&['BUILD','SELL','MORTGAGE','REDEEM'].includes(a.type))propertyHTML(a.id);
+ if(onlineMode&&pendingSnapshot){const p=pendingSnapshot;pendingSnapshot=null;acceptSnapshot(p,true);}
 }
 function askNew(){if(state||storageError){openModal('confirm-new','Neue Runde beginnen?','Das digitale Spiel wird ersetzt. Deine elektronische Bank bleibt unverändert.','<div class="modal-footer"><button data-close class="secondary">Abbrechen</button><button data-new-confirm class="primary">Weiter zur Einrichtung</button></div>');}else beginSetup();}
 function zoomTo(n){zoom=Math.max(1,Math.min(2.5,n));$('boardSurface').style.width=(zoom*100)+'%';if(zoom===1){$('boardViewport').scrollLeft=0;$('boardViewport').scrollTop=0;}}
@@ -131,23 +142,68 @@ document.addEventListener('click',e=>{
  if(b.hasAttribute('data-new-confirm')){beginSetup();return;}
  if(b.hasAttribute('data-setup-count')){captureSetup();const n=Number(b.dataset.setupCount);if(n>0&&setupRows.length<6){const token=D.tokens.find(t=>!setupRows.some(p=>p.token===t.id))?.id;setupRows.push({name:'Spieler '+(setupRows.length+1),token});}if(n<0&&setupRows.length>2)setupRows.pop();setupDialog();return;}
  if(b.hasAttribute('data-start')){startNew();return;}
- if(b.hasAttribute('data-options-save')){if(state&&!checkStale())return;prefs={theme:$('optTheme').value,speed:$('optAnimations').checked?($('optSpeed').value==='off'?'normal':$('optSpeed').value):'off',effects:$('optEffects').checked,sound:$('optSound').checked,vibration:$('optVibration').checked};savePrefs();if(state){state.settings.animations=prefs.speed!=='off';state.settings.sound=prefs.sound;state.settings.vibration=prefs.vibration;save(state);}closeModal();render();return;}
+ if(b.hasAttribute('data-options-save')){if(state&&!checkStale())return;prefs={theme:$('optTheme').value,speed:$('optAnimations').checked?($('optSpeed').value==='off'?'normal':$('optSpeed').value):'off',effects:$('optEffects').checked,sound:$('optSound').checked,vibration:$('optVibration').checked};savePrefs();if(state&&!onlineMode){state.settings.animations=prefs.speed!=='off';state.settings.sound=prefs.sound;state.settings.vibration=prefs.vibration;save(state);}closeModal();render();return;}
+ if(b.id==='onlineBtn'){onlineMenu();return;}
+ if(b.hasAttribute('data-online-offers')){offersDialog();return;}
  if(busy||!state)return;
  if(b.dataset.inspect){inspected=b.dataset.inspect;actionView();return;}
  if(b.dataset.field!==undefined||b.dataset.property!==undefined){propertyHTML(Number(b.dataset.field??b.dataset.property));return;}
- if(b.hasAttribute('data-trade')){tradeDialog();return;}if(b.hasAttribute('data-transfer')){transferDialog();return;}
+ if(b.hasAttribute('data-trade')){counter=null;tradeDialog();return;}if(b.hasAttribute('data-transfer')){transferDialog();return;}
  if(b.hasAttribute('data-trade-confirm')){const values=(attr,k)=>Array.from(document.querySelectorAll('['+attr+'="'+k+'"]:checked')).map(el=>attr==='data-trade-prop'?Number(el.value):el.value);perform({type:'TRADE',other:$('tradePartner').value,give:values('data-trade-prop','give'),take:values('data-trade-prop','take'),giveCards:values('data-trade-card','give'),takeCards:values('data-trade-card','take'),cashGive:num('trade-give-cash'),cashTake:num('trade-take-cash')},'trade');return;}
  if(b.hasAttribute('data-transfer-confirm')){perform({type:'TRANSFER',to:$('transferTo').value,amount:num('transferAmount')},'transfer');return;}
  if(b.hasAttribute('data-bankrupt-confirm')){perform({type:'BANKRUPT'});return;}
  const type=b.dataset.act;if(type){
   if(type==='BANKRUPT'){openModal('bankrupt','Runde aufgeben?','Gebäude werden liquidiert. Wenn die Schuld danach noch nicht zahlbar ist, scheidet der Spieler aus.','<div class="modal-footer"><button data-close class="secondary">Abbrechen</button><button class="danger" data-bankrupt-confirm>Liquidieren</button></div>');return;}
-  const a={type};if(type==='ROLL')a.dice=[E.randomInt(6)+1,E.randomInt(6)+1];if(type==='BID')a.amount=num('auctionAmount');if(b.dataset.id!==undefined)a.id=Number(b.dataset.id);perform(a);
+  const a={type};if(type==='ROLL'&&!onlineMode)a.dice=[E.randomInt(6)+1,E.randomInt(6)+1];if(type==='BID')a.amount=num('auctionAmount');if(b.dataset.id!==undefined)a.id=Number(b.dataset.id);perform(a);
  }
 });
 document.addEventListener('change',e=>{if(e.target.id==='optSpeed')$('optAnimations').checked=e.target.value!=='off';if(e.target.id==='optAnimations'&&e.target.checked&&$('optSpeed').value==='off')$('optSpeed').value='normal';if(e.target.id==='tradePartner')tradeDialog(e.target.value);if(e.target.matches('[data-setup-token]')){captureSetup();const i=Number(e.target.dataset.setupToken),v=setupRows[i].token;const dup=setupRows.findIndex((x,j)=>j!==i&&x.token===v);if(dup>=0){const newToken=D.tokens.find(t=>!setupRows.some(p=>p.token===t.id));if(newToken)setupRows[dup].token=newToken.id;setupDialog();}}});
 document.addEventListener('keydown',e=>{const field=e.target.closest?.('[data-field]');if(field&&(e.key==='Enter'||e.key===' ')){e.preventDefault();field.dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
 $('modal').addEventListener('close',()=>{if(!$('modal').open)modalType='';});
+$('modal').addEventListener('cancel',()=>{if(onlineMode&&!shown)showHome();});
 $('modal').addEventListener('click',e=>{if(e.target===$('modal'))closeModal();});
+
+function getClient(){
+ if(!onlineClient)onlineClient=new window.QuartierOnlineClient(acceptSnapshot,(ok,msg)=>{if(onlineConnected!==ok){onlineConnected=ok;if(onlineMode&&shown&&!busy)actionView();if(!ok)toast(msg||'Verbindung unterbrochen.');}});
+ return onlineClient;
+}
+function onlineMenu(invite=''){
+ const c=getClient();
+ openModal('online-menu','Mit Freunden spielen','Private Lobby · 2–6 Spieler · nur Spielgeld','<div class="online-form"><label>Dein Name<input id="onlineName" maxlength="28" placeholder="Spitzname"></label><label>Deine Figur<select id="onlineToken">'+D.tokens.map(t=>'<option value="'+t.id+'">'+esc(t.name)+'</option>').join('')+'</select></label><div class="pair"><label>Spielerzahl<select id="onlineMax">'+[2,3,4,5,6].map(n=>'<option '+(n===4?'selected':'')+'>'+n+'</option>').join('')+'</select></label><label>Lobbycode<input id="onlineCode" maxlength="6" autocapitalize="characters" value="'+esc(invite)+'" placeholder="ZRH7K9"></label></div><label class="rule-checkbox"><input id="onlinePark" type="checkbox" checked> Parktopf aktiv</label><label class="rule-checkbox"><input id="onlineFees" type="checkbox" checked> Weitere Gebühren in den Parktopf</label><button class="primary" data-online-op="CREATE">Lobby erstellen</button><button class="secondary" data-online-op="JOIN">Lobby beitreten</button>'+(c.code?'<button class="ghost" data-online-op="SNAPSHOT">Letzte Online-Partie fortsetzen · '+esc(c.code)+'</button>':'')+'<p class="tiny" id="onlineError"></p></div>');
+ $('onlineToken').value='fox';
+}
+function lobbyDialog(s){
+ const link=new URL(location.pathname,location.href);link.searchParams.set('join',s.code);
+ openModal('lobby','Lobby '+s.code,'Private Zürich-Runde · '+s.members.length+' / '+s.max+' Spieler','<div class="invite-code">'+esc(s.code)+'</div><div class="pair"><button class="secondary" data-invite-copy="'+esc(link.href)+'">Link kopieren</button><button class="secondary" data-invite-share="'+esc(link.href)+'">Einladen</button></div><div class="lobby-members">'+s.members.map(m=>'<div class="lobby-member">'+A.tokenSVG(m.token,D.tokens.find(t=>t.id===m.token).color)+'<div><strong>'+esc(m.name)+(m.id===s.me?' (du)':'')+'</strong><small>'+ (m.id===s.host?'Gastgeber · ':'')+(m.ready?'Bereit':'Wartet')+'</small></div></div>').join('')+'</div><div class="modal-footer"><button class="ghost" data-room-action="LEAVE">Verlassen</button><button class="secondary" data-room-action="READY">'+(s.members.find(m=>m.id===s.me)?.ready?'Nicht bereit':'Bereit')+'</button>'+(s.me===s.host?'<button class="primary" data-room-action="START" '+(s.members.length<2||!s.members.every(x=>x.ready)?'disabled':'')+'>Spiel starten</button>':'')+'</div><p id="onlineError" class="tiny"></p>');
+}
+function acceptSnapshot(s,changed){
+ onlineConnected=true;
+ if(!onlineMode){localGame=state;onlineMode=true;}
+ onlineSnapshot=s;sessionStorage.setItem('quartier.online.active','1');
+ if(!s.game){if(changed||modalType!=='lobby')lobbyDialog(s);return;}
+ if(!shown||!state||state.id!==s.game.id){state=s.game;closeModal();showGame();return;}
+ if(busy){pendingSnapshot=s;return;}
+ if(!changed){renderPlayers();return;}
+ if(s.game.revision===state.revision){actionView();return;}
+ if(s.game.revision===state.revision+1){present(s.game,{type:s.lastAction?.type||''});}
+ else{state=s.game;render();}
+}
+function offersDialog(){
+ const s=onlineSnapshot;
+ const side=(o,which)=>{const g=which==='give';return [fmt(g?o.cashGive:o.cashTake)+' Spielgeld',...(g?o.give:o.take).map(id=>D.board[id].name),...(g?o.giveCards:o.takeCards).map(()=> 'Freigabekarte')].map(esc).join(' · ');};
+ openModal('offers','Handelsangebote','Annehmen, ablehnen oder ein Gegenangebot erstellen.','<button class="primary" data-trade>Neues Angebot</button><div class="offer-list">'+(s.offers.length?s.offers.slice().reverse().map(o=>'<div class="offer-box"><strong>'+esc(who(o.from))+' → '+esc(who(o.to))+'</strong><p>Gibt: '+side(o,'give')+'</p><p>Erhält: '+side(o,'take')+'</p><small>'+esc(o.status==='open'?'Offen':o.status)+'</small>'+(o.status==='open'?(o.to===s.me?'<div class="pair"><button data-offer="ACCEPT" data-offer-id="'+o.id+'" class="primary">Annehmen</button><button data-offer="REJECT" data-offer-id="'+o.id+'" class="secondary">Ablehnen</button></div><button class="ghost" data-counter="'+o.id+'">Gegenangebot</button>':'<button class="ghost" data-offer="WITHDRAW" data-offer-id="'+o.id+'">Zurückziehen</button>'):'')+'</div>').join(''):'<p>Noch keine Angebote.</p>')+'</div>');
+}
+let counter=null;
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.hasAttribute('data-close')&&modalType==='lobby'&&!shown){showHome();}
+ if(b.dataset.onlineOp){e.stopImmediatePropagation();const c=getClient();b.disabled=true;try{const op=b.dataset.onlineOp;const body=op==='SNAPSHOT'?{}:{code:$('onlineCode').value.trim().toUpperCase(),name:$('onlineName').value,token:$('onlineToken').value,max:Number($('onlineMax').value),park:$('onlinePark').checked,feesToPark:$('onlineFees').checked};await c.enter(op,body);}catch(err){const el=$('onlineError');if(el)el.textContent=err.message;else toast(err.message);b.disabled=false;}return;}
+ if(b.dataset.roomAction){e.stopImmediatePropagation();try{const t=b.dataset.roomAction;await getClient().act({type:t,ready:!onlineSnapshot.members.find(m=>m.id===ownId())?.ready});if(t==='LEAVE'){closeModal();showHome();}}catch(err){toast(err.message);}return;}
+ if(b.dataset.inviteCopy||b.dataset.inviteShare){const link=b.dataset.inviteCopy||b.dataset.inviteShare;try{if(b.dataset.inviteShare&&navigator.share)await navigator.share({title:'QUARTIER Zürich',url:link});else{await navigator.clipboard.writeText(link);toast('Einladungslink kopiert.');}}catch{window.prompt('Einladungslink',link);}return;}
+ if(b.dataset.offer){try{await getClient().act({type:b.dataset.offer,offerId:b.dataset.offerId});if(!busy)offersDialog();}catch(err){toast(err.message);}return;}
+ if(b.dataset.counter){counter=onlineSnapshot.offers.find(o=>o.id===b.dataset.counter);if(!counter)return;tradeDialog(counter.from);$('trade-give-cash').value=counter.cashTake;$('trade-take-cash').value=counter.cashGive;document.querySelectorAll('[data-trade-prop],[data-trade-card]').forEach(el=>{const group=el.hasAttribute('data-trade-prop')?'prop':'card',side=el.getAttribute('data-trade-'+group),list=group==='prop'?(side==='give'?counter.take:counter.give):(side==='give'?counter.takeCards:counter.giveCards);el.checked=list.includes(group==='prop'?Number(el.value):el.value);});return;}
+},true);
 load();loadPrefs();renderBoard(null,true);renderWelcome();
+const invite=new URLSearchParams(location.search).get('join');if(invite)onlineMenu(invite);else if(sessionStorage.getItem('quartier.online.active')&&getClient().code){getClient().enter('SNAPSHOT',{}).catch(e=>{toast(e.message);onlineMenu();});}
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('../sw.js').catch(()=>{});
 })();

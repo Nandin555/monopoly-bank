@@ -272,3 +272,6 @@ input[type=checkbox]{min-height:18px}
  .player-card .balance{font-size:25px;margin:3px 0}
  .player-place{margin-top:2px}
 }
+
+/* QUARTIER Zürich Online */
+.online-form{display:grid;gap:12px}.invite-code{font-size:clamp(28px,9vw,54px);font-weight:900;letter-spacing:.16em;text-align:center;padding:16px;border:1px solid #bda471;border-radius:14px;background:#a8925720;color:var(--gold,#d8b66b)}.lobby-members,.offer-list{display:grid;gap:8px;margin:12px 0}.lobby-member{display:flex;align-items:center;gap:12px;border:1px solid #849ba34a;border-radius:12px;padding:10px}.lobby-member svg{width:60px;height:60px;flex:none}.lobby-member small{display:block;opacity:.72;margin-top:4px}.offer-box{padding:12px;border:1px solid #849ba34a;border-radius:12px}.offer-box p{margin:8px 0}.online-status{font-size:13px;padding:10px 0;color:var(--gold,#d8b66b)}.welcome-actions{flex-wrap:wrap;gap:12px}.online-form button,.lobby-members button,.offer-box button{min-height:44px}.property-art svg{width:100%;max-height:260px}.action-art svg{max-height:190px}

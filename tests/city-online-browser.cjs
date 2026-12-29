@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'),{chromium,webkit}=require('playwright'),R=require('../city/online/rules');
+(async()=>{
+ const browser=await (process.env.BROWSER_ENGINE==='webkit'?webkit:chromium).launch({...(process.env.CHROMIUM?{executablePath:process.env.CHROMIUM}:{}),headless:true,args:['--no-sandbox']});
+ let room;const errors=[];
+ const contexts=await Promise.all([1024,390].map((width,i)=>browser.newContext({viewport:{width,height:i?844:768},hasTouch:true})));
+ for(const ctx of contexts)await ctx.route('https://hkmhrxxrozqqmhjxsuaa.supabase.co/functions/v1/quartier-online',async route=>{
+  const request=route.request();if(request.method()==='OPTIONS')return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'POST,OPTIONS','Access-Control-Allow-Headers':'content-type'}});
+  const p=request.postDataJSON(),now=Date.now(),h=p.session;
+  try{if(p.op==='CREATE')room=R.create(p,h,'ZRH7K9',now);if(p.op==='JOIN'){R.join(room,p,h,now);room.revision++;}if(p.op==='ACTION'){assert.equal(p.revision,room.revision);room=R.apply(room,room.members.find(m=>m.hash===h).id,p.action,now,p.actionId);room.revision++;}return route.fulfill({status:200,json:R.snapshot(room,h,now),headers:{'Access-Control-Allow-Origin':'*'}});}catch(e){return route.fulfill({status:400,json:{error:e.message},headers:{'Access-Control-Allow-Origin':'*'}});}
+ });
+ const [a,b]=await Promise.all(contexts.map(c=>c.newPage()));for(const p of [a,b])p.on('pageerror',e=>errors.push(e.message));
+ const base='http://127.0.0.1:8765/city/';
+ await a.goto(base);await a.locator('#onlineBtn').click();await a.locator('#onlineName').fill('Anna');await a.locator('[data-online-op=CREATE]').click();await a.locator('.invite-code').waitFor();assert.equal(await a.locator('.invite-code').textContent(),'ZRH7K9');
+ await b.goto(base+'?join=ZRH7K9');await b.locator('#onlineName').fill('Ben');await b.locator('#onlineToken').selectOption('eagle');await b.locator('[data-online-op=JOIN]').click();await b.locator('[data-room-action=READY]').click();await a.locator('[data-room-action=START]').click();
+ await a.locator('#board [data-field]').first().waitFor();await b.locator('#board [data-field]').first().waitFor();assert.equal(await a.locator('#board [data-field]').count(),40);assert.equal(await b.locator('#actions [data-act=ROLL]').isDisabled(),true);
+ await a.locator('[data-transfer]').click();await a.locator('#transferAmount').fill('475');await a.locator('[data-transfer-confirm]').click();await b.waitForFunction(()=>document.querySelector('[data-balance=p1]')?.textContent.replace(/[^0-9]/g,'')==='1025');
+ await b.reload();await b.locator('#game:not([hidden])').waitFor();assert.equal((await b.locator('[data-balance=p2]').textContent()).replace(/[^0-9]/g,''),'1975');
+ await a.locator('#board [data-field="21"]').click();assert.match(await a.locator('#modal h2').textContent(),/Grossmünster/);assert.equal(await a.locator('.property-art svg').count(),1);await a.locator('[data-close]').click();
+ for(const p of [a,b]){assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await p.screenshot({path:'/tmp/quartier-v3-'+(p===a?'ipad':'iphone')+'.png',fullPage:true});}
+ assert.deepEqual(errors,[]);await browser.close();console.log('Online UI: independent browser storage, invitation, roles, snapshot sync, reload and landmark cards passed (mock transport).');
+})().catch(e=>{console.error(e);process.exit(1)});
