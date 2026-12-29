@@ -59,7 +59,9 @@ const {chromium,webkit}=require('playwright');
  await screenshot('light');
  for(const [width,height] of [[375,667],[390,844],[430,932],[844,390],[768,1024],[1024,768],[1366,1024],[1440,900]]){
   await page.setViewportSize({width,height});
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'horizontal overflow '+width);
+  const overflow=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,items:Array.from(document.querySelectorAll('body *')).filter(el=>!el.closest('#players,#boardViewport,dialog')&&el.getBoundingClientRect().right>innerWidth+1).slice(0,12).map(el=>[el.tagName,el.id,typeof el.className==='string'?el.className:'svg',Math.round(el.getBoundingClientRect().right)])}));
+  if(overflow.scroll>width)await screenshot('overflow-'+width);
+  assert.equal(overflow.scroll<=width,true,'horizontal overflow '+width+' '+JSON.stringify(overflow));
   await page.locator('#fieldsBtn').tap();await page.locator('#modal [data-property="1"]').tap();
   assert.ok(await page.locator('#modal').isVisible());
   await page.locator('#modal [data-close]').first().click();await screenshot(width+'x'+height);
