@@ -193,13 +193,13 @@ function lobbyDialog(s){
  openModal('lobby','Lobby '+s.code,'Private Zürich-Runde · '+s.members.length+' / '+s.max+' Spieler','<div class="invite-code">'+esc(s.code)+'</div><div class="pair"><button class="secondary" data-invite-copy="'+esc(link.href)+'">Link kopieren</button><button class="secondary" data-invite-share="'+esc(link.href)+'">Einladen</button></div><div class="lobby-members">'+s.members.map(m=>'<div class="lobby-member">'+A.tokenSVG(m.token,D.tokens.find(t=>t.id===m.token).color)+'<div><strong>'+esc(m.name)+(m.id===s.me?' (du)':'')+'</strong><small>'+ (m.id===s.host?'Gastgeber · ':'')+(m.ready?'Bereit':'Wartet')+'</small></div></div>').join('')+'</div><div class="modal-footer"><button class="ghost" data-room-action="LEAVE">Verlassen</button><button class="secondary" data-room-action="READY">'+(s.members.find(m=>m.id===s.me)?.ready?'Nicht bereit':'Bereit')+'</button>'+(s.me===s.host?'<button class="primary" data-room-action="START" '+(s.members.length<2||!s.members.every(x=>x.ready)?'disabled':'')+'>Spiel starten</button>':'')+'</div><p id="onlineError" class="tiny"></p>');
 }
 function acceptSnapshot(s,changed){
- onlineConnected=true;
+ const recovered=!onlineConnected;onlineConnected=true;
  if(!onlineMode){localGame=state;onlineMode=true;}
  onlineSnapshot=s;rememberOnline(true);if(new URLSearchParams(location.search).has('join')){const u=new URL(location.href);u.searchParams.delete('join');history.replaceState(null,'',u);}
  if(!s.game){if(changed||modalType!=='lobby')lobbyDialog(s);return;}
  if(!shown||!state||state.id!==s.game.id){state=s.game;closeModal();showGame();return;}
  if(busy){pendingSnapshot=s;return;}
- if(!changed){const presence=s.members.map(m=>m.id+':'+m.online).join('|');if(presence!==$('players').dataset.presence){$('players').dataset.presence=presence;renderPlayers();}return;}
+ if(!changed){const presence=s.members.map(m=>m.id+':'+m.online).join('|');if(presence!==$('players').dataset.presence){$('players').dataset.presence=presence;renderPlayers();}if(recovered){actionView();if(modalType==='property'&&openPropertyId!==null)propertyHTML(openPropertyId);}return;}
  if(s.game.revision===state.revision){actionView();if(modalType==='offers')offersDialog();return;}
  if(s.game.revision===state.revision+1){present(s.game,{type:s.lastAction?.type||'',id:s.lastAction?.propertyId??onlineActionId,remote:s.lastAction?.member!==ownId()});}
  else{state=s.game;render();}
