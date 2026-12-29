@@ -5,9 +5,10 @@ Eine eigenständige elektronische Bank für Brettspiele mit physischem Spielgeld
 ## Spielen
 
 1. Spiel erstellen (2–8 Spieler, eigene Namen, Farben und Symbole).
-2. Elektronisches Startguthaben wählen. Wenn bereits Papiergeld verteilt wurde, ist 0 die sinnvolle Einstellung.
-3. Die tatsächlich vorhandenen Banknoten der Bank zählen und eingeben.
+2. Standard: 1’500 elektronisches Startguthaben je Spieler. Wenn bereits Papiergeld verteilt wurde, kann alternativ 0 gewählt werden.
+3. Die elektronische Bank hat unbegrenztes Spielgeld. Standardmässig ist auch der Bargeldmodus unbegrenzt (Papiergeld am Tisch bereitstellen). Alternativ kann der tatsächliche Bargeldbestand gezählt werden. Bestehende Spiele ohne Modusangabe werden auf unbegrenzt umgestellt; der alte Bestand bleibt gespeichert.
 4. Einzahlen, abheben oder elektronisch überweisen. Bei einem Einzahlungsbetrag werden passende Scheine vorgeschlagen; die physisch eingezahlten Scheine müssen exakt damit übereinstimmen. Alternativ können einzelne Werte gewählt werden.
+Überweisungen können mit jedem positiven, exakt darstellbaren ganzzahligen Betrag bis zum Kontoguthaben durchgeführt werden; es gibt kein spielbedingtes Überweisungslimit. Die technische Grenze ist JavaScripts grösste exakt darstellbare Ganzzahl.
 5. In „Bankkasse“ können auch direkte Zahlungen mit Papiergeld gebucht werden, ohne elektronische Kontostände zu verändern.
 6. Im Verlauf kann jeweils die letzte noch aktive Buchung inklusive Bankbestand rückgängig gemacht werden.
 
