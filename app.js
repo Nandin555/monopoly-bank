@@ -11,7 +11,7 @@ const num=(v,max=B.MAX_AMOUNT)=>v===''?NaN:(Number.isSafeInteger(Number(v))&&Num
 let state=null,photos={},sound=false,storageOK=true,storageWarning='',tab='accounts',setup=null,draft=null,cashDraft={type:'cashIn',notes:B.zero()},noticeTimer,animationTimer;
 function read(key,fallback){try{const v=localStorage.getItem(key);return v?JSON.parse(v):fallback}catch{storageOK=false;storageWarning='Speichern oder Laden nicht möglich.';return fallback}}
 const loaded=read(KEY,null);const legacyCash=loaded?.cashUnlimited===undefined;
-if(B.validState(loaded)){state=loaded;if(state.cashUnlimited===undefined)state.cashUnlimited=true;}else if(loaded){storageWarning='Ein gespeichertes Spiel ist beschädigt.';storageOK=false}
+if(B.validState(loaded)){state=loaded;state.pot??=0;if(state.cashUnlimited===undefined)state.cashUnlimited=true;}else if(loaded){storageWarning='Ein gespeichertes Spiel ist beschädigt.';storageOK=false}
 const photoRaw=read(PHOTO_KEY,{});if(photoRaw&&typeof photoRaw==='object')for(const v of D){if(typeof photoRaw[v]==='string'&&photoRaw[v].startsWith('data:image/jpeg;base64,'))photos[v]=photoRaw[v]}
 sound=!!read(OPT_KEY,{}).sound;
 function updateStatus(){status.textContent=storageOK?'Lokal gespeichert':(storageWarning||'Nicht gespeichert');status.title=storageOK?'Daten bleiben in diesem Browser':status.textContent;document.getElementById('soundToggle').setAttribute('aria-pressed',String(sound))}
@@ -36,11 +36,12 @@ function setupView(){
 }
 const stockLimit=v=>state.cashUnlimited?B.MAX_COUNT:state.stock[v];
 function metric(label,value){return '<div class="metric"><span class="metric-label">'+label+'</span><strong class="metric-value">'+(value===Infinity?'∞':fmt(value))+'</strong></div>'}
+function parkingView(){return '<section class="card"><div class="section-head"><h2>🚗 Freier Parkplatz</h2><strong style="font-size:1.6rem">'+fmt(state.pot||0)+'</strong></div><p class="sub">Einkommensteuer, Zusatzsteuer und andere Abgaben sammeln sich hier. Wer auf dem freien Parkplatz landet, erhält den gesamten Topf.</p><div class="field-row"><label class="field">Zahler / Gewinner<select id="potAccount"><option value="cash">Bargeld</option>'+options('',false)+'</select></label>'+input('Steuerbetrag','potAmount','',B.MAX_CASH_AMOUNT,1).replace('data-field="potAmount"','id="potAmount"')+'</div><p class="error" id="potError" role="alert"></p><div class="field-row"><button class="secondary" data-action="pot-in">Steuer einzahlen</button><button class="primary" data-action="pot-out" '+(!state.pot?'disabled':'')+'>Gesamten Topf auszahlen</button></div></section>'}
 function dashboard(){
- return '<div class="metrics">'+metric('Elektronische Spielerguthaben',state.players.reduce((s,p)=>s+BigInt(p.balance),0n))+metric('Elektronisches Bankgeld',Infinity)+metric('Bargeld in der Bank',state.cashUnlimited?Infinity:B.sum(state.stock))+'</div><div class="dashboard"><section><div class="section-head"><h2>Konten</h2><span class="muted">'+state.players.length+' Spieler</span></div><div class="players">'+state.players.map(p=>'<article class="player '+((draft.type==='transfer'?draft.from:draft.player)===p.id?'selected':'')+'" id="account-'+esc(p.id)+'" style="--player:'+safeColor(p.color)+'"><div class="player-head"><span class="avatar">'+esc(p.avatar)+'</span><span class="player-name">'+esc(p.name)+'</span></div><div class="player-balance">'+fmt(p.balance)+'</div><div class="account-label">Kontoguthaben</div><div class="quick"><button data-quick="deposit" data-id="'+esc(p.id)+'"><b>＋</b>Einzahlen</button><button data-quick="withdraw" data-id="'+esc(p.id)+'"><b>−</b>Abheben</button><button data-quick="transfer" data-id="'+esc(p.id)+'"><b>↗</b>Senden</button></div></article>').join('')+'</div></section><section class="card action-card" id="transactionPanel">'+transactionView()+'</section></div>';
+ return parkingView()+'<div class="metrics">'+metric('Elektronische Spielerguthaben',state.players.reduce((s,p)=>s+BigInt(p.balance),0n))+metric('Elektronisches Bankgeld',Infinity)+metric('Bargeld in der Bank',state.cashUnlimited?Infinity:B.sum(state.stock))+'</div><div class="dashboard"><section><div class="section-head"><h2>Konten</h2><span class="muted">'+state.players.length+' Spieler</span></div><div class="players">'+state.players.map(p=>'<article class="player '+((draft.type==='transfer'?draft.from:draft.player)===p.id?'selected':'')+'" id="account-'+esc(p.id)+'" style="--player:'+safeColor(p.color)+'"><div class="player-head"><span class="avatar">'+esc(p.avatar)+'</span><span class="player-name">'+esc(p.name)+'</span></div><div class="player-balance">'+fmt(p.balance)+'</div><div class="account-label">Kontoguthaben</div><div class="quick"><button data-quick="deposit" data-id="'+esc(p.id)+'"><b>＋</b>Einzahlen</button><button data-quick="withdraw" data-id="'+esc(p.id)+'"><b>−</b>Abheben</button><button data-quick="transfer" data-id="'+esc(p.id)+'"><b>↗</b>Senden</button></div></article>').join('')+'</div></section><section class="card action-card" id="transactionPanel">'+transactionView()+'</section></div>';
 }
 const types={deposit:'Einzahlen',withdraw:'Abheben',transfer:'Überweisen'};
-const labels={...types,cashIn:'Bargeld an Bank',cashOut:'Bargeld von Bank'};
+const labels={...types,cashIn:'Bargeld an Bank',cashOut:'Bargeld von Bank',potIn:'Steuer an freien Parkplatz',potOut:'Freier Parkplatz'};
 function transactionView(){
  const t=draft;
  let body='<div class="action-tabs">'+Object.entries(types).map(([k,v])=>'<button class="'+(t.type===k?'active':'')+'" data-type="'+k+'" aria-pressed="'+(t.type===k)+'">'+v+'</button>').join('')+'</div>';
@@ -102,7 +103,7 @@ function refreshCash(){
 function submitCash(){try{const r=cashRequest();state=B.transact(state,r);cashDraft.notes=B.zero();persist();render();playSound();toast('Bargeldbuchung · '+fmt(r.amount)+' bestätigt')}catch(e){document.getElementById('cashError').textContent=e.message}}
 function historyView(){
  const h=[...state.history].reverse(),last=h.find(e=>!e.undone);
- return '<section class="card"><div class="section-head"><h2>Transaktionsverlauf</h2><button class="secondary" data-action="undo" '+(!last?'disabled':'')+'>↶ Rückgängig</button></div>'+(h.length?h.map(e=>'<div class="history-item '+(e.undone?'undone':'')+'"><span class="history-icon">'+({deposit:'＋',withdraw:'−',transfer:'↗',cashIn:'＋',cashOut:'−'}[e.type])+'</span><div><div class="history-main">'+esc(e.fromName)+' → '+esc(e.toName)+'</div><div class="history-meta">'+esc(labels[e.type])+' · '+esc(new Date(e.at).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'}))+(e.undone?' · Rückgängig':'')+(e.reason?' · '+esc(e.reason):'')+(e.type!=='transfer'?' · '+esc(notesText(e.notes)):'')+'</div></div><span class="history-amount">'+fmt(e.amount)+'</span></div>').join(''):'<p class="empty">Noch keine Transaktionen.</p>')+'</section>';
+ return '<section class="card"><div class="section-head"><h2>Transaktionsverlauf</h2><button class="secondary" data-action="undo" '+(!last?'disabled':'')+'>↶ Rückgängig</button></div>'+(h.length?h.map(e=>'<div class="history-item '+(e.undone?'undone':'')+'"><span class="history-icon">'+({deposit:'＋',withdraw:'−',transfer:'↗',cashIn:'＋',cashOut:'−',potIn:'🚗',potOut:'🚗'}[e.type])+'</span><div><div class="history-main">'+esc(e.fromName)+' → '+esc(e.toName)+'</div><div class="history-meta">'+esc(labels[e.type])+' · '+esc(new Date(e.at).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'}))+(e.undone?' · Rückgängig':'')+(e.reason?' · '+esc(e.reason):'')+(e.type!=='transfer'?' · '+esc(notesText(e.notes)):'')+'</div></div><span class="history-amount">'+fmt(e.amount)+'</span></div>').join(''):'<p class="empty">Noch keine Transaktionen.</p>')+'</section>';
 }
 function settingsView(){return '<div class="settings-cols"><section class="card"><div class="section-head"><h2>Eigene Fotos</h2></div><p class="sub" style="margin:0 0 14px">Optional kannst du je Wert ein eigenes Bild auswählen. Es wird verkleinert und bleibt ausschliesslich in diesem Browser. Ohne Foto erscheinen neutrale Wertfelder.</p><div class="photo-grid">'+ASC.map(v=>'<article class="photo-card">'+noteVisual(v)+field('Eigenes Bild für '+v,'<input type="file" accept="image/*" data-photo="'+v+'">')+(photo(v)?'<button class="text-button" data-remove-photo="'+v+'">Foto entfernen</button>':'')+'</article>').join('')+'</div></section><section class="card"><div class="section-head"><h2>Spielverwaltung</h2></div><p class="sub" style="margin:0 0 12px">Das Spiel wird auf diesem Gerät gespeichert, nicht zwischen Geräten synchronisiert. Ein neues Spiel ersetzt das vorherige erst nach Bestätigung.</p><p class="sub">Bargeldmodus: '+(state.cashUnlimited?'Unbegrenzt (Scheine werden nicht gezählt)':'Gezählter physischer Bestand')+'.</p><button class="secondary" data-action="toggle-cash">'+(state.cashUnlimited?'Gezählten Bestand verwenden':'Unbegrenztes Bargeld aktivieren')+'</button><p class="amount-help">Beim Wechsel zum gezählten Modus muss der zuletzt gespeicherte Bestand mit den echten Scheinen abgeglichen werden. Die elektronische Bank bleibt unbegrenzt.</p><button class="danger" data-action="new">Neues Spiel einrichten</button></section></div>'}
 function render(){
@@ -128,11 +129,11 @@ function startGame(){
 }
 function finishStart(next){state=next;setup=null;cashDraft={type:'cashIn',notes:B.zero()};draft=freshDraft();tab='accounts';persist();render();toast('Spiel gestartet');window.scrollTo(0,0)}
 function updateNote(v,delta){if(!D.includes(v))return;draft.notes[v]=Math.min(draft.type==='withdraw'?stockLimit(v):B.MAX_COUNT,Math.max(0,(draft.notes[v]||0)+delta));refreshTransaction()}
-function locationFor(id){const el=id==='cash'||id==='bank'?document.getElementById('transactionPanel'):document.getElementById('account-'+id);const r=el?.getBoundingClientRect();return r?{x:Math.max(30,Math.min(innerWidth-30,r.left+r.width/2)),y:Math.max(30,Math.min(innerHeight-30,r.top+r.height/2))}:{x:innerWidth/2,y:innerHeight/2}}
+function locationFor(id){const el=id==='pot'?document.querySelector('#potAccount')?.closest('section'):id==='cash'||id==='bank'?document.getElementById('transactionPanel'):document.getElementById('account-'+id);const r=el?.getBoundingClientRect();return r?{x:Math.max(30,Math.min(innerWidth-30,r.left+r.width/2)),y:Math.max(30,Math.min(innerHeight-30,r.top+r.height/2))}:{x:innerWidth/2,y:innerHeight/2}}
 function animate(entry,coords){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const layer=document.getElementById('animation');layer.replaceChildren();clearTimeout(animationTimer);
- const notes=entry.type==='transfer'?B.makeNotes(entry.amount):entry.notes;
+ const notes=['transfer','potIn','potOut'].includes(entry.type)?B.makeNotes(entry.amount):entry.notes;
  const tokens=[];for(const v of D)for(let j=0;j<Math.min(notes[v]||0,4)&&tokens.length<12;j++)tokens.push(v);
  const start=coords.from,end=coords.to;
  for(const [i,v] of tokens.entries()){
@@ -191,6 +192,18 @@ app.addEventListener('click',async event=>{
  case 'resume':setup=null;render();break;
  case 'submit':submit();break;
  case 'cash-submit':submitCash();break;
+ case 'pot-in':case 'pot-out':{
+  const account=document.getElementById('potAccount').value;
+  const amount=d.action==='pot-out'?state.pot:num(document.getElementById('potAmount').value,B.MAX_CASH_AMOUNT);
+  const physical=account==='cash';
+  try{
+   const notes=physical?(d.action==='pot-out'&&!state.cashUnlimited?B.allocate(amount,state.stock):B.makeNotes(amount)):B.zero();
+   if(physical&&!notes)throw new Error('Nicht genügend passende Scheine in der Bank.');
+   const request={type:d.action==='pot-in'?'potIn':'potOut',from:d.action==='pot-in'?account:'pot',to:d.action==='pot-in'?'pot':account,amount,notes};
+   const next=B.transact(state,request);state=next;const entry=next.history.at(-1);persist();render();animate(entry,{from:locationFor(request.from),to:locationFor(request.to)});playSound();toast(d.action==='pot-in'?'Steuer eingezahlt: '+fmt(amount):'Freier Parkplatz: '+fmt(amount)+' ausgezahlt');
+  }catch(e){document.getElementById('potError').textContent=e.message}
+  break;
+ }
  case 'go':draft.to=draft.from!=='bank'?draft.from:(draft.to==='bank'?draft.player:draft.to);draft.from='bank';draft.amount='200';draft.reason='LOS';render();break;
  case 'toggle-cash':{state.cashUnlimited=!state.cashUnlimited;draft=freshDraft();cashDraft={type:'cashIn',notes:B.zero()};persist();render();toast(state.cashUnlimited?'Unbegrenztes Bargeld aktiviert':'Gezählter Bestand aktiviert');break;}
  case 'new':setup=newSetup();render();window.scrollTo(0,0);break;
