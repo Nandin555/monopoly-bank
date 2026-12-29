@@ -5,6 +5,7 @@ const VALUES=Object.freeze([500,100,50,20,10,5,1]);
 const MAX_AMOUNT=Number.MAX_SAFE_INTEGER, MAX_BALANCE=Number.MAX_SAFE_INTEGER, MAX_CASH_AMOUNT=1_000_000, MAX_COUNT=1_000_000;
 const DEFAULT_RULES=Object.freeze({go:200,jail:50,income:200,luxury:100});
 const TYPES=['deposit','withdraw','transfer','cashIn','cashOut','potIn','potOut','batchOut','batchIn'];
+const PROPERTY_TYPES=['propertyRegister','propertyBuy','propertyMortgage','propertyRelease','propertyTrade','houseBuy','houseSell','hotelBuy','hotelSell','buildingsSell'];
 const RESERVED=['bank','cash','pot','all'];
 const integer=(v,max=MAX_AMOUNT)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
 const zero=()=>Object.fromEntries(VALUES.map(v=>[v,0]));
@@ -46,11 +47,61 @@ function create(players,stock,cashUnlimited=false){
   demand(typeof p.name==='string'&&p.name.trim().length>0&&p.name.length<=40,'Ungültiger Spielername.');
   demand(integer(p.balance,MAX_BALANCE),'Ungültiges Startguthaben.');
  }
- return {version:1,players:clone(players),stock:clone(stock),cashUnlimited:!!cashUnlimited,pot:0,rules:{...DEFAULT_RULES},history:[],createdAt:new Date().toISOString()};
+ return {version:1,players:clone(players),stock:clone(stock),cashUnlimited:!!cashUnlimited,pot:0,rules:{...DEFAULT_RULES},properties:[],history:[],createdAt:new Date().toISOString()};
 }
 function player(state,id){const p=state.players.find(x=>x.id===id);demand(p,'Konto nicht gefunden.');return p}
 function label(state,id){return id==='bank'?'Bank':id==='pot'?'Freier Parkplatz':player(state,id).name}
+function propertyValid(p,players){
+ return !!p&&typeof p.id==='string'&&p.id.length>0&&typeof p.name==='string'&&p.name.trim().length>0&&p.name.length<=80&&players.some(x=>x.id===p.owner)&&integer(p.price)&&p.price>0&&integer(p.mortgage)&&p.mortgage>0&&integer(p.interest,100)&&integer(p.houseCost)&&p.houseCost>0&&integer(p.hotelCost)&&p.hotelCost>0&&integer(p.houses,4)&&typeof p.hotel==='boolean'&&typeof p.mortgaged==='boolean'&&BigInt(p.mortgage)+(BigInt(p.mortgage)*BigInt(p.interest)+99n)/100n<=BigInt(MAX_AMOUNT)&&(4n*BigInt(p.houseCost)+BigInt(p.hotelCost))/2n<=BigInt(MAX_AMOUNT)&&(!p.hotel||p.houses===0)&&(!p.mortgaged||(!p.houses&&!p.hotel));
+}
+function releaseCost(p){
+ const n=BigInt(p.mortgage)+(BigInt(p.mortgage)*BigInt(p.interest)+99n)/100n;
+ demand(n<=BigInt(MAX_AMOUNT),'Der Rückzahlungsbetrag ist zu gross.');return Number(n);
+}
+function saleValue(p){
+ const n=p.hotel?4n*BigInt(p.houseCost)+BigInt(p.hotelCost):BigInt(p.houses)*BigInt(p.houseCost);
+ const v=n/2n;demand(v<=BigInt(MAX_AMOUNT),'Der Verkaufspreis ist zu gross.');return Number(v);
+}
+function propertyAction(state,r){
+ const type=r.type;demand(PROPERTY_TYPES.includes(type),'Unbekannte Grundstücksaktion.');
+ const next=clone(state);next.properties??=[];let amount=0,from='bank',to,property,before=null;
+ const changes={balances:{},stock:zero(),pot:0,property:null};
+ const adjust=(id,delta)=>{const p=player(next,id);demand(integer(p.balance+delta),delta<0?'Nicht genügend Kontoguthaben.':'Der technisch exakt darstellbare Zahlenbereich ist überschritten.');p.balance+=delta;changes.balances[id]=(changes.balances[id]||0)+delta};
+ if(type==='propertyRegister'||type==='propertyBuy'){
+  property={id:r.id,name:String(r.name||'').trim(),owner:r.owner,price:r.price,mortgage:r.mortgage,interest:r.interest,houseCost:r.houseCost,hotelCost:r.hotelCost,houses:type==='propertyBuy'?0:r.houses,hotel:type==='propertyBuy'?false:r.hotel,mortgaged:type==='propertyBuy'?false:r.mortgaged};
+  demand(propertyValid(property,next.players),'Ungültige Grundstücksdaten. Kontrolliere Name, Werte, Gebäude und Pfandstatus.');
+  demand(!next.properties.some(p=>p.id===property.id||p.name.toLocaleLowerCase()===property.name.toLocaleLowerCase()),'Dieses Grundstück ist bereits erfasst.');
+  to=property.owner;if(type==='propertyBuy'){amount=property.price;from=property.owner;to='bank';adjust(from,-amount)}
+  next.properties.push(property);
+ }else{
+  property=next.properties.find(p=>p.id===r.id);demand(property,'Grundstück nicht gefunden.');before=clone(property);to=property.owner;
+  switch(type){
+   case 'propertyMortgage':
+    demand(!property.mortgaged,'Das Grundstück ist schon verpfändet.');demand(!property.houses&&!property.hotel,'Verkaufe zuerst alle Gebäude auf diesem Grundstück.');
+    amount=property.mortgage;adjust(to,amount);property.mortgaged=true;break;
+   case 'propertyRelease':
+    demand(property.mortgaged,'Das Grundstück ist nicht verpfändet.');amount=releaseCost(property);from=property.owner;to='bank';adjust(from,-amount);property.mortgaged=false;break;
+   case 'propertyTrade':
+    demand(!property.mortgaged&&!property.houses&&!property.hotel,'Löse das Pfand und verkaufe Gebäude vor dem Handel.');
+    from=r.buyer;to=property.owner;demand(from!==to,'Der Käufer muss ein anderer Spieler sein.');demand(integer(r.amount)&&r.amount>0,'Bitte einen positiven ganzzahligen Verkaufspreis eingeben.');amount=r.amount;adjust(from,-amount);adjust(to,amount);property.owner=from;break;
+   case 'houseBuy':
+    demand(!property.mortgaged&&!property.hotel&&property.houses<4,'Hier kann kein Haus gebaut werden.');amount=property.houseCost;from=property.owner;to='bank';adjust(from,-amount);property.houses++;break;
+   case 'houseSell':
+    demand(!property.hotel&&property.houses>0,'Kein Haus zum Verkauf vorhanden.');amount=Math.floor(property.houseCost/2);adjust(to,amount);property.houses--;break;
+   case 'hotelBuy':
+    demand(!property.mortgaged&&!property.hotel&&property.houses===4,'Für ein Hotel werden vier Häuser benötigt.');amount=property.hotelCost;from=property.owner;to='bank';adjust(from,-amount);property.hotel=true;property.houses=0;break;
+   case 'hotelSell':
+    demand(property.hotel,'Kein Hotel vorhanden.');amount=Math.floor(property.hotelCost/2);adjust(to,amount);property.hotel=false;property.houses=4;break;
+   case 'buildingsSell':
+    demand(property.hotel||property.houses>0,'Keine Gebäude zum Verkauf vorhanden.');amount=saleValue(property);adjust(to,amount);property.hotel=false;property.houses=0;break;
+  }
+ }
+ changes.property={id:property.id,before};
+ next.history.push({id:Date.now().toString(36)+'-'+state.history.length,type,from,to,fromName:label(state,from),toName:label(state,to),amount,notes:zero(),changes,reason:property.name,at:new Date().toISOString(),undone:false});
+ return next;
+}
 function transact(state,request){
+ if(PROPERTY_TYPES.includes(request.type))return propertyAction(state,request);
  const {type,from,to}=request;const amount=type==='potOut'?(state.pot??0):request.amount;
  const isBatch=type==='batchOut'||type==='batchIn';const notes=clone(request.notes||zero());
  demand(TYPES.includes(type),'Unbekannte Transaktion.');
@@ -104,11 +155,16 @@ function undo(state){
  for(const [id,delta] of Object.entries(entry.changes.balances)){const p=player(next,id);p.balance-=delta;demand(integer(p.balance,MAX_BALANCE),'Rückgängig nicht möglich.')}
  next.pot=(next.pot||0)-(entry.changes.pot||0);demand(integer(next.pot,MAX_BALANCE),'Rückgängig nicht möglich.');
  for(const v of VALUES){next.stock[v]-=entry.changes.stock[v];demand(integer(next.stock[v],MAX_COUNT),'Rückgängig nicht möglich.')}
+ if(entry.changes.property){
+  const {id,before}=entry.changes.property;next.properties??=[];
+  const index=next.properties.findIndex(p=>p.id===id);demand(index>=0,'Grundstück zum Rückgängigmachen nicht gefunden.');
+  if(before===null)next.properties.splice(index,1);else next.properties[index]=clone(before);
+ }
  entry.undone=true;entry.undoneAt=new Date().toISOString();return next;
 }
 function migrate(s){
  demand(validState(s),'Der gespeicherte Spielstand ist ungültig.');
- return {...clone(s),cashUnlimited:s.cashUnlimited??true,pot:s.pot??0,rules:{...DEFAULT_RULES,...s.rules}};
+ return {...clone(s),cashUnlimited:s.cashUnlimited??true,pot:s.pot??0,rules:{...DEFAULT_RULES,...s.rules},properties:clone(s.properties??[])};
 }
 function validState(s){
  try{
@@ -116,10 +172,11 @@ function validState(s){
   create(s.players,s.stock);
   if(s.pot!==undefined&&!integer(s.pot,MAX_BALANCE))return false;
   if(s.rules!==undefined&&(!s.rules||Object.keys(DEFAULT_RULES).some(k=>s.rules[k]!==undefined&&(!integer(s.rules[k])||s.rules[k]===0))))return false;
-  return s.history.every(h=>h&&TYPES.includes(h.type)&&integer(h.amount)&&h.amount>0&&h.changes&&notesValid(h.notes)&&VALUES.every(v=>Number.isSafeInteger(h.changes.stock?.[v]))&&Object.entries(h.changes.balances||{}).every(([id,d])=>s.players.some(p=>p.id===id)&&Number.isSafeInteger(d)));
+  if(s.properties!==undefined&&(!Array.isArray(s.properties)||!s.properties.every(p=>propertyValid(p,s.players))||new Set(s.properties.map(p=>p.id)).size!==s.properties.length))return false;
+  return s.history.every(h=>h&&(TYPES.includes(h.type)||PROPERTY_TYPES.includes(h.type))&&integer(h.amount)&&(h.amount>0||PROPERTY_TYPES.includes(h.type))&&h.changes&&notesValid(h.notes)&&VALUES.every(v=>Number.isSafeInteger(h.changes.stock?.[v]))&&(!PROPERTY_TYPES.includes(h.type)||(h.changes.property&&typeof h.changes.property.id==='string'&&(h.changes.property.before===null||propertyValid(h.changes.property.before,s.players))))&&Object.entries(h.changes.balances||{}).every(([id,d])=>s.players.some(p=>p.id===id)&&Number.isSafeInteger(d)));
  }catch{return false;}
 }
-const api={VALUES,DEFAULT_RULES,migrate,MAX_AMOUNT,MAX_BALANCE,MAX_CASH_AMOUNT,MAX_COUNT,zero,sum,clone,makeNotes,allocate,create,transact,undo,validState};
+const api={VALUES,PROPERTY_TYPES,releaseCost,saleValue,DEFAULT_RULES,migrate,MAX_AMOUNT,MAX_BALANCE,MAX_CASH_AMOUNT,MAX_COUNT,zero,sum,clone,makeNotes,allocate,create,transact,undo,validState};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.Bank=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
