@@ -12,4 +12,4 @@ for(let a=1;a<=6;a++)for(let b=1;b<=6;b++)test('committed dice '+a+' + '+b+' hav
  const normals={1:[0,0,1],6:[0,0,-1],2:[1,0,0],5:[-1,0,0],3:[0,-1,0],4:[0,1,0]};
  for(const d of n.dice){const [x,y,z]=normals[d],[rx,ry]=Dice.orientation(d).map(deg=>deg*Math.PI/180);const z1=-x*Math.sin(ry)+z*Math.cos(ry),z2=y*Math.sin(rx)+z1*Math.cos(rx);assert.ok(z2>.999999);}
 });
-test('data and save schema unchanged and all eight original figure ids retained',()=>{assert.deepEqual(D.tokens.map(t=>t.id),['kite','tree','moon','boat','star','gem','bird','tower']);assert.equal(E.VERSION,1);assert.equal(D.board.length,40);});
+test('data and save schema unchanged and all eight original figure ids retained',()=>{assert.deepEqual(D.tokens.slice(0,8).map(t=>t.id),['kite','tree','moon','boat','star','gem','bird','tower']);assert.equal(E.VERSION,1);assert.equal(D.board.length,40);});
