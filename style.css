@@ -94,3 +94,5 @@ main{padding-top:16px}
 .history-item>div{min-width:0;overflow-wrap:anywhere}
 .history-amount{min-width:0;max-width:32vw;overflow-wrap:anywhere}
 @media(max-width:520px){.section-head h2{font-size:19px;flex:1 1 100%}.section-head button{max-width:100%;white-space:normal}.history-item{grid-template-columns:32px minmax(0,1fr) minmax(0,80px)}.history-item .history-amount{max-width:80px}}
+
+.digital-mode-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;border:1px solid #ffffff45;border-radius:12px;background:#ddecbb;color:#19382e;text-decoration:none;font-size:12px;font-weight:800;white-space:nowrap}.digital-mode-link:focus-visible{outline:3px solid #bfdd9c;outline-offset:2px}@media(max-width:560px){.digital-mode-link{font-size:10px;white-space:normal;text-align:center;padding:5px 8px;max-width:105px}.header-right{gap:5px}}

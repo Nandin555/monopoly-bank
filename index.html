@@ -12,12 +12,13 @@
 <body>
 <header class="header">
   <div class="brand"><div class="brand-mark" aria-hidden="true">S<span>.</span></div><div><strong>Spielbank</strong><small>Elektronische Brettspiel-Bank</small></div></div>
-  <div class="header-right"><span class="save-status" id="saveStatus" role="status">Auf diesem Gerät</span><button class="icon-btn" id="soundToggle" aria-label="Ton ein- oder ausschalten" title="Ton" aria-pressed="false">♪</button></div>
+  <div class="header-right"><a href="./city/" class="digital-mode-link">Digitales Brettspiel ↗</a><span class="save-status" id="saveStatus" role="status">Auf diesem Gerät</span><button class="icon-btn" id="soundToggle" aria-label="Ton ein- oder ausschalten" title="Ton" aria-pressed="false">♪</button></div>
 </header>
 <main id="app" tabindex="-1"></main>
 <div id="notice" role="status" aria-live="polite" class="notice" hidden></div>
 <div id="animation" class="animation" aria-hidden="true"></div>
 <dialog id="confirmDialog"><form method="dialog"><h2 id="dialogTitle"></h2><p id="dialogMessage"></p><div class="dialog-actions"><button value="cancel" class="secondary">Abbrechen</button><button value="confirm" class="primary" id="dialogConfirm">Bestätigen</button></div></form></dialog>
 <noscript>Bitte JavaScript aktivieren, um die Spielbank zu benutzen.</noscript>
+<script>if("serviceWorker" in navigator && location.protocol!=="file:") navigator.serviceWorker.register("./sw.js").catch(()=>{});</script>
 </body>
 </html>
