@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),B=require('./bank.js');
+let s=B.create([{id:'a',name:'A',balance:1500},{id:'b',name:'B',balance:1500}],B.zero(),true);
+s=B.transact(s,{type:'potIn',from:'a',to:'pot',amount:200});
+s=B.transact(s,{type:'potIn',from:'b',to:'pot',amount:100});
+assert.equal(s.pot,300);assert.equal(s.players[0].balance,1300);
+assert.throws(()=>B.transact(s,{type:'potIn',from:'a',to:'pot',amount:9999}),/Nicht genügend/);
+assert.throws(()=>B.transact(s,{type:'potOut',from:'pot',to:'bank'}));
+let paid=B.transact(s,{type:'potOut',from:'pot',to:'b',amount:1});
+assert.equal(paid.pot,0);assert.equal(paid.players[1].balance,1700);assert.equal(paid.history.at(-1).amount,300);
+assert.equal(B.undo(paid).pot,300);assert(B.validState(paid));
+let cash=B.transact(s,{type:'potIn',from:'cash',to:'pot',amount:50,notes:B.makeNotes(50)});
+cash=B.transact(cash,{type:'potOut',from:'pot',to:'cash',notes:B.makeNotes(350)});
+assert.equal(cash.pot,0);assert.equal(cash.players[0].balance,1300);
+console.log('Free Parking tests passed');
