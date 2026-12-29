@@ -36,7 +36,7 @@ function renderWelcome(){ $('resumeOnlineBtn').hidden=onlineMode||!getClient().c
 function showGame(){if(!state)return;shown=true;inspected=null;$('previewBoard').innerHTML='';zoomTo(1);$('welcome').hidden=true;$('game').hidden=false;$('homeBtn').hidden=false;render();}
 function showHome(confirmed=false){if(busy||onlineClient?.pending)return;if(onlineMode&&shown&&state?.phase!=='finished'&&!confirmed){openModal('leave','Zum Hauptmenü?','Deine Partie und dein Spielerplatz bleiben gespeichert. Du kannst jederzeit auf diesem Gerät zurückkehren.','<div class="modal-footer"><button data-close class="primary">Im Spiel bleiben</button><button data-home-confirm class="secondary">Zum Menü</button></div>');return;}if(onlineMode){onlineClient?.stop();rememberOnline(false);onlineMode=false;onlineSnapshot=null;state=localGame;localGame=null;pendingSnapshot=null;}shown=false;$('board').innerHTML='';renderBoard(null,true);$('game').hidden=true;$('welcome').hidden=false;$('homeBtn').hidden=true;renderWelcome();}
 function openModal(type,title,subtitle,body){modalType=type;$('modal').dataset.view=type;$('modalBody').innerHTML='<header class="modal-head"><div><h2>'+esc(title)+'</h2>'+(subtitle?'<p>'+esc(subtitle)+'</p>':'')+'</div><button class="close-modal ghost" data-close aria-label="Schliessen">×</button></header>'+body;if(!$('modal').open){if(typeof $('modal').showModal==='function')$('modal').showModal();else $('modal').setAttribute('open','');}}
-function closeModal(){if(typeof $('modal').close==='function')$('modal').close();else $('modal').removeAttribute('open');modalType='';}
+function closeModal(){if(modalType==='reconnecting'&&!onlineMode){onlineClient?.stop();rememberOnline(false);}if(typeof $('modal').close==='function')$('modal').close();else $('modal').removeAttribute('open');modalType='';}
 function chosenTokenOptions(selected){return D.tokens.map(t=>'<option value="'+t.id+'"'+(t.id===selected?' selected':'')+'>'+esc(t.icon+' '+t.name)+'</option>').join('');}
 function captureSetup(){document.querySelectorAll('[data-setup-name]').forEach((el,i)=>setupRows[i].name=el.value);document.querySelectorAll('[data-setup-token]').forEach((el,i)=>setupRows[i].token=el.value);for(const key of ['start','salary','fee','tax','tax2','interest','minBid','increment']){const el=$('setup-'+key);if(el)setupOptions[key]=el.valueAsNumber;}for(const key of ['park','feesToPark','animations']){const el=$('setup-'+key);if(el)setupOptions[key]=el.checked;}}
 function beginSetup(){setupPicker=-1;setupOptions={...E.defaults,economy:'zurich-v4',animations:prefs.speed!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches,sound:prefs.sound,vibration:prefs.vibration};setupRows=Array.from({length:3},(_,i)=>({name:'Spieler '+(i+1),token:D.tokens[i].id}));setupDialog();}
@@ -91,7 +91,7 @@ function propertyHTML(id){
   controls+='<div class="property-buttons">'+(f.type==='street'?btn(nextBuild+' · '+fmt(f.build),'BUILD','primary','data-id="'+id+'" '+trial('BUILD'))+btn(sell+' · '+fmt(Math.floor(f.build/2)),'SELL','secondary','data-id="'+id+'" '+trial('SELL')):'')+(q.mortgaged?btn('Hypothek zurückzahlen','REDEEM','primary','data-id="'+id+'" '+trial('REDEEM')):btn('Hypothek aufnehmen','MORTGAGE','secondary','data-id="'+id+'" '+trial('MORTGAGE')))+'</div>'+(!canAct()?'<p class="tiny restriction">Du kannst deinen Besitz verwalten, sobald du wieder an der Reihe bist.</p>':'')+(reasons.length?'<p class="tiny restriction">'+reasons.map(esc).join(' · ')+'</p>':'');
  }
  if(canAct()&&state?.phase==='buy'&&E.current(state).pos===id)controls+='<div class="modal-footer">'+btn('Grundstück kaufen','BUY','primary',E.current(state).balance<f.price?'disabled':'')+btn('Nicht kaufen · versteigern','DECLINE','secondary')+'</div>';
- openModal('property',f.name,'Besitzkarte · '+(D.districts.find(g=>g.id===f.group)?.name|| (f.type==='transit'?'Verkehrslinie':'Versorgung')),'<div class="property-banner" style="--swatch:'+(f.color||'#557e78')+'"><span>'+esc(owner)+'</span><strong>'+fmt(f.price)+'</strong></div><div class="property-art">'+A.propertyArt(f)+'</div>'+'<div class="detail-table">'+details+'</div>'+controls+'<div id="propertyError" class="form-error" hidden></div>');
+ openModal('property',f.name,'Besitzkarte · '+(D.districts.find(g=>g.id===f.group)?.name|| (f.type==='transit'?'Verkehrslinie':'Versorgung')),'<div class="property-banner" style="--swatch:'+(f.color||'#557e78')+'"><span>'+esc(owner)+'</span><strong>'+fmt(f.price)+'</strong></div><div class="property-art">'+A.propertyArt(f)+'</div>'+(window.CityLandmarks?.modelLink(id)?'<details class="model-archive"><summary>Früheres 3D-Modell (GLB)</summary><a class="subtle-link" href="'+window.CityLandmarks.modelLink(id)+'" download>Modell herunterladen</a></details>':'')+'<div class="detail-table">'+details+'</div>'+controls+'<div id="propertyError" class="form-error" hidden></div>');
 }
 function tradeDialog(partner){
  const p=E.player(state,managerId()),others=E.active(state).filter(q=>q!==p),other=others.find(x=>x.id===partner)||others[0];if(!other){toast('Kein Handelspartner verfügbar.');return;}
@@ -154,7 +154,7 @@ document.addEventListener('click',e=>{
  if(b.hasAttribute('data-setup-count')){captureSetup();const n=Number(b.dataset.setupCount);if(n>0&&setupRows.length<6){const token=D.tokens.find(t=>!setupRows.some(p=>p.token===t.id))?.id;setupRows.push({name:'Spieler '+(setupRows.length+1),token});}if(n<0&&setupRows.length>2)setupRows.pop();setupDialog();return;}
  if(b.hasAttribute('data-start')){startNew();return;}
  if(b.hasAttribute('data-options-save')){if(state&&!checkStale())return;prefs={theme:$('optTheme').value,speed:$('optAnimations').checked?($('optSpeed').value==='off'?'normal':$('optSpeed').value):'off',effects:$('optEffects').checked,sound:$('optSound').checked,vibration:$('optVibration').checked};savePrefs();if(state&&!onlineMode){state.settings.animations=prefs.speed!=='off';state.settings.sound=prefs.sound;state.settings.vibration=prefs.vibration;save(state);}closeModal();render();return;}
- if(b.id==='resumeOnlineBtn'){getClient().enter('SNAPSHOT',{}).catch(err=>{toast(err.message);onlineMenu();});return;}if(b.id==='onlineBtn'){onlineMenu();return;}
+ if(b.id==='resumeOnlineBtn'){resumeOnline();return;}if(b.id==='onlineBtn'){onlineMenu();return;}
  if(b.hasAttribute('data-online-offers')){offersDialog();return;}
  if(busy||!state)return;
  if(b.dataset.inspect){inspected=b.dataset.inspect;actionView();return;}
@@ -171,12 +171,17 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{if(e.target.id==='optSpeed')$('optAnimations').checked=e.target.value!=='off';if(e.target.id==='optAnimations'&&e.target.checked&&$('optSpeed').value==='off')$('optSpeed').value='normal';if(e.target.id==='tradePartner')tradeDialog(e.target.value);if(e.target.matches('[data-setup-token]')){captureSetup();const i=Number(e.target.dataset.setupToken),v=setupRows[i].token;const dup=setupRows.findIndex((x,j)=>j!==i&&x.token===v);if(dup>=0){const newToken=D.tokens.find(t=>!setupRows.some(p=>p.token===t.id));if(newToken)setupRows[dup].token=newToken.id;setupDialog();}}});
 document.addEventListener('keydown',e=>{const field=e.target.closest?.('[data-field]');if(field&&(e.key==='Enter'||e.key===' ')){e.preventDefault();field.dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
 $('modal').addEventListener('close',()=>{if(!$('modal').open)modalType='';});
-$('modal').addEventListener('cancel',()=>{if(onlineMode&&!shown)showHome();});
+$('modal').addEventListener('cancel',()=>{if(modalType==='reconnecting'&&!onlineMode){onlineClient?.stop();rememberOnline(false);}if(onlineMode&&!shown)showHome();});
 $('modal').addEventListener('click',e=>{if(e.target===$('modal'))closeModal();});
 
 function getClient(){
  if(!onlineClient)onlineClient=new window.QuartierOnlineClient(acceptSnapshot,(ok,msg)=>{if(onlineConnected!==ok){onlineConnected=ok;if(onlineMode&&shown&&!busy){actionView();if(modalType==='property'&&openPropertyId!==null)propertyHTML(openPropertyId);}if(!ok)toast(msg||'Verbindung unterbrochen.');}});
  return onlineClient;
+}
+function resumeOnline(){
+ const c=getClient();if(!c.code){onlineMenu();return;}
+ openModal('reconnecting','Partie wird wieder verbunden','Dein Platz und dein Spielstand bleiben erhalten. Wir versuchen die Verbindung automatisch wiederherzustellen.','<p class="online-status" role="status">Verbindung wird aufgebaut …</p><div class="modal-footer"><button class="secondary" data-close>Zum Hauptmenü</button><button class="primary" data-reconnect>Erneut versuchen</button></div>');
+ c.start();c.reconnect();
 }
 function onlineMenu(invite=''){
  const c=getClient();
@@ -215,7 +220,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.counter){counter=onlineSnapshot.offers.find(o=>o.id===b.dataset.counter);if(!counter)return;tradeDialog(counter.from);$('trade-give-cash').value=counter.cashTake;$('trade-take-cash').value=counter.cashGive;document.querySelectorAll('[data-trade-prop],[data-trade-card]').forEach(el=>{const group=el.hasAttribute('data-trade-prop')?'prop':'card',side=el.getAttribute('data-trade-'+group),list=group==='prop'?(side==='give'?counter.take:counter.give):(side==='give'?counter.takeCards:counter.giveCards);el.checked=list.includes(group==='prop'?Number(el.value):el.value);});return;}
 },true);
 load();loadPrefs();renderBoard(null,true);renderWelcome();
-const invite=new URLSearchParams(location.search).get('join');if(resumeFlag()&&getClient().code&&(!invite||invite===getClient().code)){getClient().enter('SNAPSHOT',{}).catch(e=>{toast(e.message);onlineMenu(invite||'');});}else if(invite)onlineMenu(invite);
+const invite=new URLSearchParams(location.search).get('join');if(resumeFlag()&&getClient().code&&(!invite||invite===getClient().code)){resumeOnline();}else if(invite)onlineMenu(invite);
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('../sw.js').catch(()=>{});
 })();
 

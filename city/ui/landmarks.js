@@ -30,7 +30,7 @@ function tower(x,y,w,h,d,cap,withClock=false){
 function church(type){let v=facade(35,51,61,27,18,5,1,stone,'#805148')+facade(71,58,25,20,12,2,1);
  if(type==='gross')return v+tower(25,23,17,57,7,'dome')+tower(48,19,17,61,7,'dome')+rect(39,61,10,19,'#72634e',3)+line('M25 47h17 M48 43h17','#f6e9ce',2);
  if(type==='frau')return v+tower(25,30,20,50,8,'spire',true);
- return v+tower(25,27,29,53,9,'hip',true)+clock(39.5,43,10);
+ return v+tower(25,27,29,53,9,'hip')+rect(25,33,29,22,'#ddcfac')+clock(39.5,44,10.8)+line('M25 56h29','#ae9b7c',1.2);
 }
 function prime(){
  // Continuous faceted glass envelope: no detached towers. Narrow footprint, stepped profile.
