@@ -15,6 +15,9 @@ Eine eigenständige elektronische Bank für Brettspiele mit physischem Spielgeld
 8. Im Verlauf nach Spieler filtern und die letzte noch aktive Buchung beliebig oft inklusive Bankbestand, Gruppen und Parkplatz rückgängig machen. Ein neues Spiel setzt mit der Standardeinstellung alle Konten auf 1’500 zurück; die bisherigen Namen und Farben werden zur Einrichtung übernommen. Der alte Verlauf wird erst nach Bestätigung ersetzt.
 9. Direkte Papiergeldbuchungen in den Parkplatz bleiben möglich: die Scheine werden in die Bankkasse gelegt und der Wert in den Topf gebucht. Für eine Papiergeldauszahlung werden Scheine aus der Kasse verwendet. Elektronische und physische Guthaben werden getrennt geführt.
 
+## Gemeinsame Spielerauswahl
+Die Spielerkarten bleiben in allen fünf Hauptansichten sichtbar. Tippe auf eine Karte, um diesen Spieler für Bankaktionen, Grundstücke und Freies Parken zu wählen; die Auswahl bleibt beim Neuladen erhalten. Die Überweisungsfelder erlauben weiterhin eine unabhängige Empfängerauswahl. Bei einem Spielerwechsel wird ein noch nicht bestätigter Zahlungsentwurf bewusst geleert, um versehentliche Buchungen zu vermeiden. Die Bargeldkasse befindet sich unter Bank; Karten- und Gruppenzahlungen ebenfalls. Die Grundstücksliste zeigt nur das Eigentum des gewählten Spielers.
+
 ## Grundstücke
 
 Im Reiter Grundstücke Karten mit eigenen Namen, Kaufpreis, Pfandwert, Hauspreis, Hotel-Aufpreis und Zins erfassen. Bereits gekauftes Eigentum einschliesslich Gebäuden oder Pfand wird ohne erneute Zahlung erfasst. Beim elektronischen Kauf belastet die Bank das Konto.
