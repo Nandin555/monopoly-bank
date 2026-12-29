@@ -178,7 +178,7 @@ const {chromium}=require('playwright');
   await sw.setViewportSize({width,height});
   for(const tab of ['accounts','properties','actions','history','settings']){
    await sw.locator('nav [data-tab='+tab+']').click();await choose('p2');await choose('p4');
-   assert.ok(await sw.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Horizontal overflow at '+width+' on '+tab);
+   const overflow=await sw.evaluate(()=>({width:innerWidth,scrollWidth:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>innerWidth+1&&getComputedStyle(e).position!=='fixed'}).slice(0,8).map(e=>e.tagName+'.'+e.className)}));assert.ok(overflow.scrollWidth<=overflow.width,'Horizontal overflow at '+width+' on '+tab+': '+JSON.stringify(overflow));
   }
  }
  assert.deepEqual(switchErrors,[]);
