@@ -12,10 +12,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/bank.test.cjs free-parking.test.cjs tests/city.test.cjs
+      - run: node --test tests/bank.test.cjs free-parking.test.cjs tests/city.test.cjs tests/city-graphics.test.cjs
       - run: node --check app.js && node --check tests/browser.cjs && node --check city/app.js && node --check city/engine.js
   browser:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,3 +29,31 @@ jobs:
           for i in $(seq 1 20); do curl -fs http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
           node tests/browser.cjs
           node tests/city-browser.cjs
+          node tests/city-graphics-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quartier-v2-chromium-screenshots
+          path: /tmp/quartier-v2-*.png
+          if-no-files-found: ignore
+
+  webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps webkit
+      - run: |
+          python3 -m http.server 8765 > /tmp/spielbank-server.log 2>&1 &
+          for i in $(seq 1 20); do curl -fs http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          BROWSER_ENGINE=webkit node tests/city-graphics-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quartier-v2-webkit-screenshots
+          path: /tmp/quartier-v2-*.png
+          if-no-files-found: ignore
