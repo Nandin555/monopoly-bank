@@ -12,6 +12,7 @@ const decision=s=>s.phase==='auction'?s.auction.turn:E.actor(s).id;
 function create(p,hash,code,now){
  const max=p.max;assert(Number.isInteger(max)&&max>=2&&max<=6,'2–6 Spieler erforderlich.');
  const settings={...E.defaults};for(const k of ['park','feesToPark'])if(typeof p[k]==='boolean')settings[k]=p[k];
+ if(p.economy==='zurich-v4')settings.economy=p.economy;
  return {code,host:'p1',max,settings,members:[{id:'p1',...profile(p),hash,ready:true,lastSeen:now}],game:null,offers:[],receipts:[],revision:0,lastAction:null};
 }
 function join(r,p,hash,now){
@@ -61,7 +62,7 @@ function apply(prev,member,p,now,id){
   }
  }
  r.offers=r.offers.filter(o=>o.status==='open').concat(r.offers.filter(o=>o.status!=='open').slice(-40));
- r.lastAction={type,member,revision:r.revision+1};return r;
+ r.lastAction={type,member,revision:r.revision+1,...(['BUILD','SELL','MORTGAGE','REDEEM'].includes(type)?{propertyId:p.id}:{})};return r;
 }
 function snapshot(r,hash,now){
  const m=r.members.find(x=>x.hash===hash);assert(m,'Sitzung nicht gefunden.');

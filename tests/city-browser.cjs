@@ -17,10 +17,10 @@ const {chromium}=require('playwright');
  assert.equal(await page.locator('#board [data-field]').count(),40);
  assert.equal(await page.locator('#board [data-token]').count(),3);
  await dice(1,1);assert.equal((await load()).phase,'buy');assert.equal((await load()).players[0].pos,2);
- await click('BUY');assert.equal((await load()).players[0].balance,1410);
+ await click('BUY');assert.equal((await load()).players[0].balance,1440);
  await click('END');assert.equal((await load()).turn,0);
  await page.locator('[data-transfer]').click();await page.locator('#transferTo').selectOption('p2');await page.locator('#transferAmount').fill('5000');await page.locator('[data-transfer-confirm]').click();assert.ok(await page.locator('#transferError').isVisible());await page.locator('#transferAmount').fill('475');await page.locator('[data-transfer-confirm]').click();
- assert.equal((await load()).players[0].balance,935);assert.equal((await load()).players[1].balance,1975);
+ assert.equal((await load()).players[0].balance,965);assert.equal((await load()).players[1].balance,1975);
  await page.locator('#portfolio [data-property="2"]').click();assert.match(await page.locator('#modal h2').innerText(),/Hardbrücke/);await page.locator('#modal [data-act="MORTGAGE"]').click();assert.equal((await load()).properties[2].mortgaged,true);await page.locator('#modal [data-act="REDEEM"]').click();assert.equal((await load()).properties[2].mortgaged,false);await page.locator('#modal [data-close]').click();
  await dice(1,3);assert.equal((await load()).phase,'buy');await click('DECLINE');await page.locator('#auctionAmount').fill('50');await click('BID');await click('PASS');await click('PASS');assert.equal((await load()).properties[6].owner,'p1');await click('END');assert.equal((await load()).turn,1);
  await page.reload();await page.locator('#continueBtn').click();assert.equal((await load()).turn,1);assert.match(await page.locator('#actions h2').innerText(),/Leo/);
@@ -36,3 +36,4 @@ const {chromium}=require('playwright');
  assert.deepEqual(errors,[]);
  await browser.close();console.log('Quartier browser: setup, purchase, transfer, mortgage, auction, cards, turn, layouts, touch, reload, animation commit, separate bank and offline passed.');
 })().catch(e=>{console.error(e);process.exit(1);});
+

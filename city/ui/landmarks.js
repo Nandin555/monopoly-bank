@@ -32,10 +32,43 @@ function church(type){let v=facade(35,51,61,27,18,5,1,stone,'#805148')+facade(71
  if(type==='frau')return v+tower(25,30,20,50,8,'spire',true);
  return v+tower(25,27,29,53,9,'hip',true)+clock(39.5,43,10);
 }
-function prime(){let v=box(42,19,35,62,17,'#6ba99f','#33766e','#a4d1ba')+box(61,9,26,72,14,'#74b4a8','#438b80','#b1d7c3');
- for(let y=13;y<79;y+=3.8){v+=line('M61 '+y+'h26','#315e60',.6);if(y>=21)v+=line('M42 '+y+'h19','#315e60',.65);}
- for(let x=45;x<87;x+=5){v+=line('M'+x+' '+(x<61?19:9)+'V80','#d0e3d5',.65);}
- return v+line('M87 9l14-7v72L87 81','#30716c',1);
+function prime(){
+ // Continuous faceted glass envelope: no detached towers. Narrow footprint, stepped profile.
+ let v=poly('42,80 73,72 101,80 71,88','#acb2a4')+poly('56,8 79,3 96,8 72,13','#89b9b5');
+ const left='56,8 72,13 72,81 55,76 48,53 48,24',right='72,13 96,8 96,36 100,38 100,75 72,81';
+ v+=poly(left,'#317e7a')+poly(right,'#24645f')+poly('48,24 56,8 55,76 48,53','#174c51');
+ for(let i=0;i<32;i++){const y=15+i*2.03;const lx=y<24?55:y<53?48:49+(y-53)*.25;v+=line('M'+lx+' '+(y-3)+'L72 '+y+'L'+(y<37?96:100)+' '+(y-5),'#b2d7ce',.40);}
+ for(let i=1;i<6;i++){const x=72+i*4;v+=line('M'+x+' '+(13-i*.83)+'V'+(80-i*.88),'#a7d5cb',.45);}
+ for(let i=1;i<4;i++){const x=56+i*4;v+=line('M'+x+' '+(8+i*1.25)+'V'+(77+i),'#b3d9cf',.45);}
+ v+=poly('79,19 85,18 85,73 79,75','#9ce2d4','opacity=".24"')+poly('58,30 64,32 64,76 58,73','#c0eeee','opacity=".22"')+line('M72 13V81','#d1e7dd',.65);
+ v+=box(19,70,27,11,8,'#aebeb5','#6b817d','#d8d5bd')+box(103,67,16,11,7,'#9daaa3','#6b817d','#c0c9b8')+line('M13 86l35-8m55 3 22-4','#747d73',.7);
+ return '<g transform="translate(12 0) scale(.85 1)">'+v+'</g>';
+}
+function central(){
+ // Central Plaza corner frontage beside the Limmat and Bahnhofbrücke.
+ let v=poly('4,68 112,68 140,90 12,91','#71a8b7')+line('M6 79h34 m35 5h54 M68 74h36','#d5e6dc',1);
+ v+=poly('5,58 122,53 137,67 15,77','#c6bca5')+poly('11,65 133,59 137,67 15,77','#b0aaa0')+line('M14 69l119-10 M15 73l118-10','#676e68',1.3);
+ v+=box(22,25,63,34,12,'#e6ddc6','#c1b59d','#f1e7d4')+poly('22,25 32,13 76,13 85,25','#6e6157')+poly('85,25 97,18 85,7 76,13','#514c46');
+ v+=windows(22,26,63,31,7,4,'#3f676b')+windows(85,24,11,31,2,3,'#63817d')+line('M22 35h63 M22 50h63','#a99e89',1);
+ for(let x=29;x<78;x+=14)v+=poly(x+',21 '+(x+3)+',17 '+(x+8)+',17 '+(x+11)+',21','#c7c1b2')+rect(x+3,19,5,5,'#49666a');
+ v+=box(92,30,22,28,10,'#a9b7b4','#788b89','#d2d8d1')+windows(93,31,20,26,3,4,'#526a6b');
+ v+=g(9,30,.79,tram2000())+line('M15 74 130 64','#456d66',1.5)+line('M17 76 132 66','#f1e8d1',.85);
+ return v;
+}
+function tram2000(){
+ // Two articulated high-floor cars with distinctive squared cab and route box.
+ let v=poly('6,70 117,60 138,72 22,83','#bfbab0')+line('M12 74 135 65 M18 80 139 70','#646c66',1.5);
+ const body='#f3f2e8',band='#007bbb';
+ v+=poly('8,36 20,28 66,28 63,36', '#e2e4dd')+rect(8,36,55,29,body,1)+poly('66,28 72,31 72,58 63,65','#919fa2');
+ v+=rect(8,53,55,12,band)+rect(8,35,55,2,band)+rect(11,39,12,12,'#264b58',1)+rect(27,38,13,14,'#264b58',1)+rect(44,38,15,24,'#d9e2df',1)+rect(46,40,5,14,'#355568')+rect(53,40,5,14,'#355568');
+ v+=rect(63,37,7,26,'#717c80')+line('M65 39v22 M68 39v22','#b0b8b7',.6);
+ v+=poly('70,36 82,27 121,27 115,36','#e4e5de')+rect(70,36,45,29,body,1)+rect(70,53,45,12,band)+rect(70,35,45,2,band);
+ v+=rect(73,39,14,12,'#284957',1)+rect(90,38,11,24,'#d9e2df',1)+rect(92,40,3,13,'#385867')+rect(96,40,3,13,'#385867')+rect(104,39,8,13,'#284957',1);
+ v+=poly('115,36 121,27 135,33 135,61 115,65','#e7e8df')+poly('115,53 135,49 135,61 115,65',band)+poly('118,38 132,34 132,49 118,52','#173c4c')+poly('119,29 131,30 131,34 118,35','#303f41');
+ v+=line('M125 37l1 12','#b1d0d1',.6)+circle(122,57,2,'#f4df9b')+circle(132,54,1.7,'#f4df9b')+rect(118,63,11,3,'#44534f');
+ for(const x of [18,52,80,107])v+=circle(x,65,3.7,'#333f42')+circle(x,65,1.6,'#919c99');
+ v+=line('M43 29 53 18 61 28 51 12 42 21 53 28 M43 12h14','#4d5b5e',1.35)+line('M2 11h138','#85948b',.65);
+ return v;
 }
 function grand(type){
  const y=45;let v=box(16,y,100,34,13,stone,'#b0a696','#d0c6b0')+windows(17,y+4,98,24,10,2,'#566e70',true)+box(42,37,48,42,12,'#eee2c8','#b9aa91','#bfae95');
@@ -49,6 +82,7 @@ function grand(type){
 }
 function museum(){return facade(20,49,92,31,14,7,2,stone,'#76554b')+tower(21,29,19,50,7,'hip')+tower(56,16,24,63,9,'hip')+tower(94,34,16,46,8,'spire')+facade(40,51,24,28,10,2,1);}
 function transit(type){
+ if(type==='tram')return tram2000();
  let v='';if(type==='poly'){v+=poly('7,85 109,25 123,30 21,91','#9d9680')+line('M13 85 116 27M21 88 123 29','#4b5352',1.5)+g(24,16,.84,box(14,22,71,33,12,red,'#852c2b','#cf574e')+rect(18,25,62,17,'#f1ddd1',2)+windows(19,25,61,17,4,1,'#365864')+rect(13,43,74,4,'#f7d3bc')+circle(28,56,4,'#4d5653')+circle(68,56,4,'#4d5653'));}
  else if(type==='rigi'){v+=poly('7,85 110,44 133,48 27,91','#9eaa9e')+line('M11 85 117 44 M24 88 130 47','#4d5b55',1.8)+poly('26,67 91,67 91,52 26,77','#1b679b')+box(26,30,68,36,13,'#f2f4e8','#a7bacc','#dce9e8')+rect(26,55,68,11,blue)+rect(30,34,60,18,'#254b63',3)+line('M49 34v18 M69 34v18','#cadbd9',2)+rect(51,23,35,4,'#547f89',2)+circle(39,73,3.5,'#404c50')+circle(82,58,3.5,'#404c50');}
  else {const bus=type==='bus',w=bus?48:28,n=bus?2:3,y=38;v+=poly('4,75 126,75 141,83 8,88','#9eaaa6')+(bus?line('M5 84h125','#e9e5d1',2):line('M5 78h130 M5 83h130','#64736e',1.7));for(let i=0;i<n;i++){const x=9+i*(w+3);v+=box(x,y,w,30,11,'#f5f3e9','#8da6b6','#e1e5dc')+rect(x,y+19,w,11,blue)+rect(x+2,y+3,w-4,14,'#284b5f',2)+line('M'+(x+w*.5)+' '+(y+4)+'v13','#abc2c6',1.4)+rect(x+w*.67,y+4,3,22,'#b3cbd0')+circle(x+8,y+30,4,'#374247')+circle(x+w-7,y+30,4,'#374247');if(i<n-1)v+=rect(x+w,y+4,3,26,'#6e7e85');}if(!bus)v+=line('M44 30 56 15 68 30 M56 15h15','#555f60',1.4)+line('M1 14h135','#9baba3',.7);}
@@ -64,7 +98,7 @@ function district(id){switch(id){
  case 1:return facade(14,40,44,38,12,4,3,'#bfc6ba','#918571')+facade(65,30,46,48,12,3,3,'#d5cbb6','#856c58')+tree(9,76);
  case 2:return box(14,27,20,53,8,'#a9b5b2')+box(99,20,18,59,8,'#b5c0bc')+poly('0,44 127,38 139,43 12,49','#7d8582')+rect(7,48,128,7,'#677977')+line('M10 42h116','#e4d8b7',1.2)+line('M30 52v31 M95 52v31','#75847e',5);
  case 5:return water('insel');case 6:return water('lake')+g(16,0,.70,facade(10,32,48,32,9,3,2,'#e0d6bf','#a66a53'));
- case 8:return water('bad');case 11:return facade(18,35,38,42,14,3,3)+facade(70,23,40,53,12,3,3,'#d1c8b3','#946a54')+g(23,29,.57,transit('tram'));
+ case 8:return water('bad');case 11:return central();
  case 13:return box(15,27,106,52,13,'#c4c3b6','#888e88','#e4e2d8')+rect(20,31,96,19,'#dad9cc')+windows(20,51,96,27,7,1,'#31515b')+rect(30,29,2,48,'#aaa897')+rect(103,29,2,48,'#aaa897');
  case 15:return grand('uni');
  case 17:return poly('10,69 105,55 130,69 24,85','#b5bf91')+rect(10,69,110,8,'#c4b18f')+tree(27,59)+tree(45,55)+tree(83,54)+tree(104,62)+line('M33 70h18 m42-4h10','#7c633f',3);
@@ -82,6 +116,7 @@ function model(id){return '<ellipse cx="72" cy="84" rx="59" ry="9" fill="#3c5148
 const available=id=>[1,2,4,5,6,8,11,12,13,14,15,17,18,19,21,22,24,25,26,28,29,31,33,34,35,36,38,39].includes(id);
 const meshNames={4:'tram',12:'polybahn',19:'eth-zuerich',21:'grossmuenster',22:'fraumuenster',24:'rigiblick',25:'st-peter',26:'opernhaus',31:'landesmuseum',35:'hauptbahnhof',36:'stadtbus',39:'prime-tower'};
 function modelLink(id){return meshNames[id]?'./art/models/'+meshNames[id]+'.glb':null;}
-function card(f){return '<svg viewBox="0 0 320 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+root.CityArt.esc(f.name)+' – Miniatur"><rect width="320" height="160" rx="14" fill="#dce4db"/><path d="M0 116Q150 65 320 105v55H0Z" fill="#b6c7ad"/><path d="M0 143Q100 123 320 135" fill="none" stroke="#f2eee0" stroke-width="4"/>'+ (meshNames[f.id]?'<image href="./art/previews/'+meshNames[f.id]+'.webp" x="30" y="0" width="260" height="160" preserveAspectRatio="xMidYMid meet"/>':g(60,15,1.55,model(f.id)))+'</svg>';}
+function card(f){return '<svg viewBox="0 0 320 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+root.CityArt.esc(f.name)+' – eigenständige Architekturillustration"><rect width="320" height="170" fill="#e6e8df"/><path d="M0 108L90 80 158 109 243 70 320 96v74H0Z" fill="#c8d4c9"/><path d="M0 140L320 113v57H0Z" fill="#d7d1ba"/><path d="M0 150L320 123" stroke="#f7f3e5" stroke-width="1"/>'+g(49,8,1.57,model(f.id))+'</svg>';}
 root.CityLandmarks={model,available,card,modelLink};
 })(window);
+

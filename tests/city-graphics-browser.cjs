@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const {chromium,webkit}=require('playwright');
 (async()=>{
  const name=process.env.BROWSER_ENGINE||'chromium',type=name==='webkit'?webkit:chromium;
- const browser=await type.launch({headless:true,...(name==='chromium'?{args:['--no-sandbox']}: {})});
+ const browser=await type.launch({headless:true,...(name==='chromium'&&process.env.CHROMIUM?{executablePath:process.env.CHROMIUM}:{}),...(name==='chromium'?{args:['--no-sandbox']}: {})});
  try{
  const context=await browser.newContext({viewport:{width:1440,height:900},hasTouch:true});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -48,14 +48,14 @@ const {chromium,webkit}=require('playwright');
  assert.equal(await page.locator('#dicePair [data-die="1"]').getAttribute('data-value'),'1');
  assert.equal(await page.evaluate(()=>window.originalBoard===document.querySelector('#board .board-art')&&window.originalCube===document.querySelector('#dicePair .cube')),true);
  await screenshot('purchase');await buttons('BUY').click();await idle();
- assert.equal((await saved()).players[0].balance,1410);
+ assert.equal((await saved()).players[0].balance,1440);
  await page.locator('#portfolio [data-property="2"]').click();await screenshot('property');await page.locator('#modal [data-close]').first().click();
  await page.locator('[data-inspect=p2]').click();assert.match(await page.locator('#portfolio h3').innerText(),/Spieler 2/);assert.equal((await saved()).turn,0);
  await page.locator('#settingsBtn').click();await page.locator('#optTheme').selectOption('light');await page.locator('#optSpeed').selectOption('off');await page.locator('[data-options-save]').click();
  assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
  await page.locator('[data-transfer]').click();await page.locator('#transferTo').selectOption('p2');await page.locator('#transferAmount').fill('475');await page.locator('[data-transfer-confirm]').click();await idle();
- assert.equal((await saved()).players[0].balance,935);assert.equal((await saved()).players[1].balance,1975);
- assert.match(await page.locator('[data-balance=p1]').innerText(),/935/);
+ assert.equal((await saved()).players[0].balance,965);assert.equal((await saved()).players[1].balance,1975);
+ assert.match(await page.locator('[data-balance=p1]').innerText(),/965/);
  await screenshot('light');
  for(const [width,height] of [[375,667],[390,844],[430,932],[844,390],[768,1024],[1024,768],[1366,1024],[1440,900]]){
   await page.setViewportSize({width,height});
@@ -81,3 +81,4 @@ const {chromium,webkit}=require('playwright');
  console.log(name+': all 36 visible orientations, six distinct positions, staged roll, purchase, transfer, portfolio inspection, eight layouts, settings and interrupted animation reload passed.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});
+

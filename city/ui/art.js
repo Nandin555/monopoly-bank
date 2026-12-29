@@ -20,7 +20,7 @@ const tokenShapes={
  bird:'<path d="M-17-6-5-2 5-13 12-11 16-6 9-2 7 10-3 15-10 7Z" fill="currentColor" stroke="#245f66" stroke-width="1.3"/><path d="M-14-5 2 3-4 12-8 6Z" fill="#fff" opacity=".36"/><circle cx="10" cy="-8" r="1.6" fill="#16292b"/><path d="M13-8 18-6 13-4Z" fill="#d8a75c"/>',
  tower:'<path d="M-10-16h5v5h3v-5h4v5h3v-5h5v8L7-4v15h5v6h-24v-6h5V-4l-3-4Z" fill="currentColor" stroke="#793a36" stroke-width="1.5"/><path d="M-10-16h5v5h3v-5h4v5h3v-5h5v3H-10Z" fill="#fff" opacity=".4"/><path d="M-3 2h6v10h-6z" fill="#553e3c"/>'
 };
-function token(id,color,bg=true){return '<g color="'+esc(color)+'">'+(bg?'<ellipse cy="18" rx="16" ry="5" fill="#203c32" opacity=".27"/><ellipse cy="14" rx="15" ry="5" fill="#725b41"/><ellipse cy="12" rx="15" ry="5" fill="#e2c791" stroke="#9f8054"/>':'')+tokenShapes[id]+'</g>';}
+function token(id,color,bg=true){return '<g color="'+esc(color)+'">'+(bg?'<ellipse cy="18" rx="16" ry="5" fill="#203c32" opacity=".27"/><ellipse cy="14" rx="15" ry="5" fill="#172e33"/><ellipse cy="12" rx="15" ry="5" fill="currentColor" stroke="#233c3d" stroke-width="2"/><ellipse cy="10" rx="12" ry="3" fill="#fff" opacity=".35"/>':'')+tokenShapes[id]+'</g>';}
 function tokenSVG(id,color){return '<svg viewBox="-23 -24 46 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'+token(id,color)+'</svg>';}
 function house(hotel=false,color='#327d61'){
  const w=hotel?30:22,h=hotel?24:15;
@@ -56,8 +56,9 @@ function city(prefix){
  v+='<path d="M152 452H947M152 326H947M217 245V493M867 245V493" stroke="#e7dfc9" stroke-width="22" fill="none"/><path d="M152 452H947M152 326H947" stroke="#9aa69a" stroke-width="1.2" stroke-dasharray="8 10" fill="none"/>';
  // Six illustrated districts, a river promenade and park. Keep central dice plaza clear.
  const bs=[[164,303,50,100,16,'#dcc8a7','#e5d8b7',1],[227,273,62,129,19,'#c8d2ba','#e3deb8',2],[302,311,55,91,14,'#e5d4b5','#eae3c3',1],[371,249,67,151,21,'#c2d0c2','#e0d7b2',2],[453,285,51,118,17,'#d6c2a8','#e8d2ab',1],[520,235,68,166,23,'#b3c9c1','#d9e1cc',2],[603,275,66,125,18,'#e6d6b8','#f0e2c2',1],[682,305,48,95,14,'#c7ceb9','#e6d8ac',1],[747,253,65,148,20,'#b7c7bd','#dee1ca',2],[827,289,72,112,18,'#dcc8a7','#f1dcbb',1],[156,785,55,90,13,'#d6c4a7','#e2d5b7',1],[222,800,56,75,14,'#c6d1b6','#e5d8ba',2],[800,785,64,89,16,'#e2d1b2','#e8ddbd',1],[873,812,61,63,12,'#c4cfba','#e0d8b4',1]];
- for(const b of bs)v+=building(...b);
- if(root.CityLandmarks){for(const [id,x,y,k] of [[21,119,310,.95],[22,275,313,.8],[19,681,220,.85],[39,820,224,1.05],[31,127,725,.9],[26,820,735,.85]])v+='<g transform="translate('+x+' '+y+') scale('+k+')">'+root.CityLandmarks.model(id)+'</g>';}
+ // Low skyline silhouettes only in the background; individual landmarks have their own footprint.
+ v+='<g opacity=".38">'+[bs[2],bs[5],bs[7]].map(b=>building(...b)).join('')+'</g>';
+ if(root.CityLandmarks){for(const [id,x,y,k] of [[21,117,238,1.35],[22,297,254,1.18],[19,445,246,1.25],[39,621,212,1.7],[35,798,269,1.1],[31,122,737,1.35],[26,777,749,1.23],[11,375,741,1.6]])v+='<g transform="translate('+x+' '+y+') scale('+k+')">'+root.CityLandmarks.model(id)+'</g>';}
  // Bridge, waterfront gardens and plazas.
  v+='<g transform="translate(680 711) rotate(-8)"><path d="M-45-39H45V30H-45Z" fill="#d7c398" stroke="#9c9274" stroke-width="2"/><path d="M-45-24H45M-45 15H45" stroke="#9f8560" stroke-width="5"/><path d="M-40 -5H40" stroke="#f1e8cf" stroke-width="2" stroke-dasharray="7 6"/></g><ellipse cx="550" cy="557" rx="170" ry="90" fill="#ede8d5" stroke="#aebdaf" stroke-width="2"/><ellipse cx="550" cy="557" rx="148" ry="70" fill="none" stroke="#bcb6a0" stroke-width="1.5" stroke-dasharray="8 7"/>';
  for(const [x,y,s] of [[155,450,1.1],[201,470,.88],[266,456,1],[337,473,.85],[753,457,1],[790,476,.8],[855,451,1],[918,459,.9],[170,641,1],[231,617,.8],[276,641,1.2],[819,636,1],[883,616,1.1],[929,658,1],[312,853,1.1],[364,883,.8],[718,880,1.1],[769,850,.8]])v+=tree(x,y,s);
@@ -65,9 +66,10 @@ function city(prefix){
  for(const [x,t,label,c] of [[237,'event','STADTLEBEN','#315d73'],[743,'post','STADTPOST','#747a4c']]){
  v+='<g data-deck-art="'+t+'" transform="translate('+x+' 550) rotate('+(t==='event'?-8:8)+' 60 40)"><rect x="4" y="8" width="116" height="78" rx="9" fill="#53675b" opacity=".38"/><rect x="2" y="3" width="116" height="78" rx="9" fill="#c9bc94"/><rect width="116" height="78" rx="9" fill="'+c+'" stroke="#e4ca8e" stroke-width="2"/><rect x="6" y="6" width="104" height="66" rx="6" fill="none" stroke="#dfc58e" stroke-opacity=".6"/><g transform="translate(58 30) scale(.72)">'+icon({type:t})+'</g><text x="58" y="64" fill="#f5e9c9" font-size="10" font-weight="900" text-anchor="middle" letter-spacing="1">'+label+'</text></g>';
  }
- v+='<path d="M388 835h324" stroke="#b2b7a0" stroke-width="1.5"/><text x="550" y="866" text-anchor="middle" fill="#547467" font-size="17" font-weight="800" letter-spacing="3">STADT · BAU · HANDEL</text>';
+
  return v;
 }
 function propertyArt(f){if(root.CityLandmarks?.available(f.id))return root.CityLandmarks.card(f);return '<svg viewBox="0 0 320 114" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="320" height="114" rx="12" fill="#dce2cf"/><path d="M0 96Q150 72 320 92v22H0Z" fill="#aac09f"/>'+(f.type==='street'?building(102,30,72,63,22,'#e8d5b1','#e8ddbc',1)+building(179,43,36,50,12,'#c4ccb4','#e4d6b0',2)+tree(65,79,1.1)+tree(245,79,.9):'<g transform="translate(160 55) scale(2.1)">'+icon(f)+'</g>')+'</svg>';}
 root.CityArt={esc,token,tokenSVG,house,building,tree,icon,city,propertyArt};
 })(window);
+

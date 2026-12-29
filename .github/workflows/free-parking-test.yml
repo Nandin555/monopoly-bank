@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/bank.test.cjs free-parking.test.cjs tests/city.test.cjs tests/city-graphics.test.cjs tests/city-online.test.cjs
+      - run: node --test tests/bank.test.cjs free-parking.test.cjs tests/city.test.cjs tests/city-graphics.test.cjs tests/city-online.test.cjs tests/city-v4.test.cjs
       - run: node --check app.js && node --check tests/browser.cjs && node --check city/app.js && node --check city/engine.js
   browser:
     runs-on: ubuntu-latest
@@ -59,3 +59,4 @@ jobs:
           name: quartier-v2-webkit-screenshots
           path: /tmp/quartier-v*-*.png
           if-no-files-found: ignore
+
