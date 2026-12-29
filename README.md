@@ -61,3 +61,16 @@ node tests/browser.cjs
 ```
 
 Der Browser-Test ist für Desktop-/Tablet- und Smartphone-Ansicht angelegt. Er ist kein Test auf einem echten iPad.
+
+## QUARTIER – digitaler Spielmodus
+Die ursprüngliche elektronische Bank bleibt unter `./` erreichbar; der neue eigenständige Stadtspielmodus liegt unter `./city/`. Er ist für 2–6 Personen an demselben Gerät ausgelegt. Alle Werte sind fiktive Spielwährung. Das Brett, die Grundstücke, Mietwerte, Figuren und Karten sind eine eigene Stadtedition und keine offizielle Monopoly-Ausgabe.
+
+- 40 Felder, 28 Objekte, 32 Karten, animierte Würfel und Figuren
+- Kauf, automatische Mieten, Versteigerung, Handel, Gebäude mit begrenztem Bestand, Hypotheken, Kontrolle, Parktopf und Insolvenz
+- Getrennte Spielstände: Die Bank verwendet weiterhin `spielbank.v1`; QUARTIER verwendet `quartier.digital.v1`. Beim Wechsel zwischen den Modi wird nichts konvertiert oder gelöscht.
+- Spielmotor ohne DOM-Abhängigkeit in `city/engine.js`, eigene Daten in `city/data.js`.
+- Lokaler Spielstand wird vor einer Animation gespeichert; Service Worker ermöglicht Offline-Nutzung nach erfolgreichem erstem Laden.
+- Startguthaben standardmässig 1’500, digitale Bank unbegrenzt. Hausregeln und Beträge sind vor Spielbeginn einstellbar.
+- Regeln über «Regeln» im Spielmenü; insbesondere unterscheiden sich die Mietstaffeln und Sonderkarten von klassischen kommerziellen Brettspielen.
+
+Tests: `node --test tests/bank.test.cjs free-parking.test.cjs tests/city.test.cjs`. Browser-Tests: HTTP-Server auf Port 8765 starten; mit installiertem Playwright und Chromium `node tests/browser.cjs && node tests/city-browser.cjs` ausführen.

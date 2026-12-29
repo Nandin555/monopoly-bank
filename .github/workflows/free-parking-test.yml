@@ -1,7 +1,7 @@
 name: Spielbank tests
 on:
   push:
-    branches: [main, 'ui-update-*']
+    branches: [main, 'ui-update-*', 'city-board-*']
   pull_request:
     branches: [main]
 jobs:
@@ -12,8 +12,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/bank.test.cjs free-parking.test.cjs
-      - run: node --check app.js && node --check tests/browser.cjs
+      - run: node --test tests/bank.test.cjs free-parking.test.cjs tests/city.test.cjs
+      - run: node --check app.js && node --check tests/browser.cjs && node --check city/app.js && node --check city/engine.js
   browser:
     runs-on: ubuntu-latest
     steps:
@@ -27,3 +27,4 @@ jobs:
           python3 -m http.server 8765 > /tmp/spielbank-server.log 2>&1 &
           for i in $(seq 1 20); do curl -fs http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
           node tests/browser.cjs
+          node tests/city-browser.cjs
