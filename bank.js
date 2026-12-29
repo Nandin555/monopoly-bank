@@ -1,0 +1,90 @@
+/* Pure ledger: all amounts refer to fictional board-game money. */
+(function(root){
+'use strict';
+const VALUES=Object.freeze([500,100,50,20,10,5,1]);
+const MAX_AMOUNT=1_000_000, MAX_BALANCE=1_000_000_000, MAX_COUNT=1_000_000;
+const integer=(v,max=MAX_AMOUNT)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
+const zero=()=>Object.fromEntries(VALUES.map(v=>[v,0]));
+const sum=notes=>VALUES.reduce((s,v)=>s+v*(notes[v]||0),0);
+const clone=x=>JSON.parse(JSON.stringify(x));
+function demand(condition,message){if(!condition)throw new Error(message)}
+function notesValid(notes){return !!notes&&VALUES.every(v=>integer(notes[v],MAX_COUNT))}
+function makeNotes(amount){
+ demand(integer(amount),'Bitte einen gültigen Betrag eingeben.');
+ const out=zero();
+ for(const v of VALUES){out[v]=Math.floor(amount/v);amount%=v}
+ return out;
+}
+// Search from the largest note down, with bounds and memoized impossible remainders.
+function allocate(amount,stock){
+ demand(integer(amount),'Bitte einen gültigen Betrag eingeben.');
+ demand(notesValid(stock),'Der Bargeldbestand ist ungültig.');
+ if(amount>sum(stock))return null;
+ const suffix=Array(VALUES.length+1).fill(0);
+ for(let i=VALUES.length-1;i>=0;i--)suffix[i]=suffix[i+1]+VALUES[i]*stock[VALUES[i]];
+ const dead=new Set(), out=zero();
+ function visit(i,left){
+  if(i===VALUES.length)return left===0;
+  if(left>suffix[i]||left<0)return false;
+  const key=i+':'+left;
+  if(dead.has(key))return false;
+  const v=VALUES[i], hi=Math.min(stock[v],Math.floor(left/v)),lo=Math.max(0,Math.ceil((left-suffix[i+1])/v));
+  for(let n=hi;n>=lo;n--){out[v]=n;if(visit(i+1,left-n*v))return true}
+  out[v]=0;dead.add(key);return false;
+ }
+ return visit(0,amount)?out:null;
+}
+function create(players,stock){
+ demand(Array.isArray(players)&&players.length>=2&&players.length<=8,'2 bis 8 Spieler erforderlich.');
+ demand(notesValid(stock),'Bitte einen gültigen Bankbestand eingeben.');
+ const ids=new Set();
+ for(const p of players){
+  demand(typeof p.id==='string'&&!ids.has(p.id)&&p.id!=='bank','Ungültige Spieler-ID.');ids.add(p.id);
+  demand(typeof p.name==='string'&&p.name.trim().length>0&&p.name.length<=40,'Ungültiger Spielername.');
+  demand(integer(p.balance,MAX_BALANCE),'Ungültiges Startguthaben.');
+ }
+ return {version:1,players:clone(players),stock:clone(stock),history:[],createdAt:new Date().toISOString()};
+}
+function player(state,id){const p=state.players.find(x=>x.id===id);demand(p,'Konto nicht gefunden.');return p}
+function label(state,id){return id==='bank'?'Bank':player(state,id).name}
+function transact(state,request){
+ const {type,from,to,amount}=request;const notes=clone(request.notes||zero());
+ demand(['deposit','withdraw','transfer','cashIn','cashOut'].includes(type),'Unbekannte Transaktion.');
+ demand(integer(amount)&&amount>0,'Betrag muss zwischen 1 und 1’000’000 liegen.');
+ demand(from!==to,'Absender und Empfänger müssen unterschiedlich sein.');
+ const next=clone(state), changes={balances:{},stock:zero()};
+ const adjust=(id,delta)=>{const p=player(next,id);demand(integer(p.balance+delta,MAX_BALANCE),delta<0?'Nicht genügend Kontoguthaben.':'Kontolimit überschritten.');p.balance+=delta;changes.balances[id]=delta};
+ if(type!=='transfer'){
+  demand(notesValid(notes)&&sum(notes)===amount,'Die ausgewählten Scheine stimmen nicht mit dem Betrag überein.');
+  if(type==='deposit'){demand(from==='cash'&&to!=='bank','Ungültige Einzahlung.');adjust(to,amount)}
+  else if(type==='withdraw'){demand(to==='cash'&&from!=='bank','Ungültige Abhebung.');adjust(from,-amount)}
+  else if(type==='cashIn'){demand(from==='cash'&&to==='bank','Ungültiger Bargeldeingang.')}
+  else{demand(from==='bank'&&to==='cash','Ungültige Bargeldausgabe.')}
+  const sign=type==='deposit'||type==='cashIn'?1:-1;
+  for(const v of VALUES){const n=next.stock[v]+sign*notes[v];demand(n>=0,'Nicht genügend passende Scheine in der Bank.');demand(integer(n,MAX_COUNT),'Bestandslimit erreicht.');next.stock[v]=n;changes.stock[v]=sign*notes[v]}
+ }else{
+  if(from!=='bank')adjust(from,-amount);
+  if(to!=='bank')adjust(to,amount);
+ }
+ function name(id){return id==='cash'?'Bargeld':label(state,id)}
+ next.history.push({id:Date.now().toString(36)+'-'+state.history.length,type,from,to,fromName:name(from),toName:name(to),amount,notes,changes,reason:String(request.reason||'').trim().slice(0,120),at:new Date().toISOString(),undone:false});
+ return next;
+}
+function undo(state){
+ const next=clone(state),entry=[...next.history].reverse().find(x=>!x.undone);
+ demand(entry,'Keine Transaktion zum Rückgängigmachen vorhanden.');
+ for(const [id,delta] of Object.entries(entry.changes.balances)){const p=player(next,id);p.balance-=delta;demand(integer(p.balance,MAX_BALANCE),'Rückgängig nicht möglich.')}
+ for(const v of VALUES){next.stock[v]-=entry.changes.stock[v];demand(integer(next.stock[v],MAX_COUNT),'Rückgängig nicht möglich.')}
+ entry.undone=true;entry.undoneAt=new Date().toISOString();return next;
+}
+function validState(s){
+ try{
+  if(s?.version!==1||!Array.isArray(s.history))return false;
+  create(s.players,s.stock);
+  return s.history.every(h=>h&&['deposit','withdraw','transfer','cashIn','cashOut'].includes(h.type)&&integer(h.amount)&&h.amount>0&&h.changes&&notesValid(h.notes)&&VALUES.every(v=>Number.isSafeInteger(h.changes.stock?.[v]))&&Object.entries(h.changes.balances||{}).every(([id,d])=>s.players.some(p=>p.id===id)&&Number.isSafeInteger(d)));
+ }catch{return false;}
+}
+const api={VALUES,MAX_AMOUNT,MAX_BALANCE,MAX_COUNT,zero,sum,clone,makeNotes,allocate,create,transact,undo,validState};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;
+else root.Bank=api;
+})(typeof globalThis!=='undefined'?globalThis:this);
