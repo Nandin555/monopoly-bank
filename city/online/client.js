@@ -4,16 +4,53 @@ const URL='https://hkmhrxxrozqqmhjxsuaa.supabase.co/functions/v1/quartier-online
 const KEY='quartier.online.session.v1';
 function secret(){return Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');}
 class Client{
- constructor(update,status){this.update=update;this.status=status;this.saved=null;try{this.saved=JSON.parse(localStorage.getItem(KEY));}catch{}this.session=this.saved?.session||secret();this.code=this.saved?.code||'';this.snapshot=null;this.timer=null;this.running=false;this.pending=false;this.epoch=0;}
- async request(op,body={}){
-  const response=await fetch(URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,session:this.session,code:this.code,...body}),signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined});
-  const data=await response.json();if(!response.ok){if(data.snapshot)this.receive(data.snapshot);throw Error(data.error||'Server nicht erreichbar.');}return data;
+ constructor(update,status){
+  this.update=update;this.status=status;this.saved=null;try{this.saved=JSON.parse(localStorage.getItem(KEY));}catch{}
+  this.session=this.saved?.session||secret();this.code=this.saved?.code||'';this.snapshot=null;this.timer=null;this.running=false;this.pending=false;this.epoch=0;this.polling=false;this.failures=0;
+  const wake=()=>{if(this.running&&!document.hidden&&!this.pending){clearTimeout(this.timer);this.poll(this.epoch);}};
+  window.addEventListener('online',wake);window.addEventListener('pageshow',wake);document.addEventListener('visibilitychange',wake);
+  window.addEventListener('offline',()=>{if(this.running)this.status(false,'Verbindung unterbrochen. Deine Partie bleibt gespeichert.');});
  }
- receive(s){if(!s?.code)return;if(this.snapshot&&s.code===this.snapshot.code&&s.revision<this.snapshot.revision)return;const changed=!this.snapshot||s.revision!==this.snapshot.revision;this.snapshot=s;this.code=s.code;try{localStorage.setItem(KEY,JSON.stringify({session:this.session,code:this.code}));}catch{}this.update(s,changed);}
- async enter(op,body){this.stop();this.snapshot=null;const s=await this.request(op,body);this.receive(s);this.start();return s;}
- start(){this.stop();this.running=true;const epoch=this.epoch;const tick=async()=>{if(!this.running||epoch!==this.epoch)return;try{if(!this.pending){const s=await this.request('SNAPSHOT');if(epoch===this.epoch){this.receive(s);this.status(true);}}}catch(e){if(epoch===this.epoch)this.status(false,e.message);}finally{if(this.running&&epoch===this.epoch)this.timer=setTimeout(tick,1600);}};this.timer=setTimeout(tick,1600);}
+ persist(){try{localStorage.setItem(KEY,JSON.stringify({session:this.session,code:this.code}));}catch{}}
+ async request(op,body={},epoch=this.epoch){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+  try{
+   const response=await fetch(URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,protocol:4,session:this.session,code:this.code,...body}),signal:controller.signal});
+   const data=await response.json();
+   if(epoch!==this.epoch)throw Error('Anfrage nicht mehr aktuell.');
+   if(!response.ok){if(data.snapshot)this.receive(data.snapshot);const err=Error(data.error||'Server nicht erreichbar.');err.server=true;throw err;}
+   return data;
+  }finally{clearTimeout(timer);}
+ }
+ receive(s){if(!s?.code)return;if(this.snapshot&&s.code===this.snapshot.code&&s.revision<this.snapshot.revision)return;const changed=!this.snapshot||s.code!==this.snapshot.code||s.revision!==this.snapshot.revision;this.snapshot=s;this.code=s.code;this.persist();this.update(s,changed);}
+ async enter(op,body){
+  this.stop();const epoch=this.epoch,prior=this.snapshot;this.snapshot=null;
+  // Preserve the secret even if a JOIN response is interrupted.
+  this.persist();
+  try{const s=await this.request(op,body,epoch);if(epoch!==this.epoch)return;this.receive(s);this.start();return s;}
+  catch(e){if(epoch===this.epoch)this.snapshot=prior;throw e;}
+ }
+ async poll(epoch){
+  if(!this.running||epoch!==this.epoch||this.polling||this.pending)return;
+  this.polling=true;clearTimeout(this.timer);
+  try{const s=await this.request('SNAPSHOT',{},epoch);if(epoch===this.epoch){this.failures=0;this.receive(s);this.status(true);}}
+  catch(e){if(epoch===this.epoch){this.failures++;this.status(false,e.message);}}
+  finally{this.polling=false;if(this.running)this.schedule();}
+ }
+ schedule(epoch=this.epoch){clearTimeout(this.timer);this.timer=setTimeout(()=>this.poll(epoch),document.hidden?5000:Math.min(10000,1600+this.failures*900));}
+ start(){this.stop();this.running=true;this.failures=0;this.schedule();}
  stop(){this.running=false;this.epoch++;clearTimeout(this.timer);}
- async act(action){if(this.pending)throw Error('Eine Anfrage läuft bereits.');this.pending=true;const actionId=crypto.randomUUID(),revision=this.snapshot.revision;try{let s;try{s=await this.request('ACTION',{action,actionId,revision});}catch(e){if(e instanceof TypeError)s=await this.request('ACTION',{action,actionId,revision});else throw e;}if(s.left){this.stop();this.snapshot=null;this.code='';try{localStorage.removeItem(KEY)}catch{};return s;}this.receive(s);this.status(true);return s;}finally{this.pending=false;}}
+ reconnect(){if(this.running){this.failures=0;clearTimeout(this.timer);if(!this.pending&&!this.polling)this.poll(this.epoch);else this.schedule();}else if(this.code)return this.enter('SNAPSHOT',{});}
+ async act(action){
+  if(this.pending||!this.snapshot)throw Error('Bitte warte auf die aktuelle Verbindung.');
+  this.pending=true;const epoch=this.epoch,actionId=crypto.randomUUID(),revision=this.snapshot.revision;
+  try{let s;const body={action,actionId,revision};try{s=await this.request('ACTION',body,epoch);}catch(e){if(!e.server&&epoch===this.epoch)s=await this.request('ACTION',body,epoch);else throw e;}
+   if(epoch!==this.epoch)return;
+   if(s.left){this.stop();this.snapshot=null;this.code='';try{localStorage.removeItem(KEY)}catch{};return s;}
+   this.receive(s);this.status(true);return s;
+  }catch(e){if(!e.server&&epoch===this.epoch)this.status(false,'Verbindung unterbrochen. Der Spielstand wird abgeglichen.');throw e;}
+  finally{this.pending=false;if(this.running)this.schedule();}
+ }
 }
 root.QuartierOnlineClient=Client;
 })(window);

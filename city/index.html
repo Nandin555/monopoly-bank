@@ -6,8 +6,9 @@
 <title>Quartier · Die Stadt gehört euch</title>
 <link rel="stylesheet" href="./city.css?v=2">
 <link rel="stylesheet" href="./styles/premium.css?v=3">
-<script defer src="./data.js?v=3"></script><script defer src="./engine.js?v=1"></script>
-<script defer src="./ui/art.js?v=3"></script><script defer src="./ui/landmarks.js?v=3.1"></script><script defer src="./ui/board-view.js?v=3.1"></script><script defer src="./animation/dice.js?v=2"></script><script defer src="./animation/controller.js?v=2"></script><script defer src="./online/client.js?v=3"></script><script defer src="./app.js?v=3.1"></script>
+<link rel="stylesheet" href="./styles/tabletop.css?v=4">
+<script defer src="./data.js?v=4"></script><script defer src="./engine.js?v=4"></script>
+<script defer src="./ui/art.js?v=4"></script><script defer src="./ui/landmarks.js?v=4"></script><script defer src="./ui/board-view.js?v=4"></script><script defer src="./animation/dice.js?v=2"></script><script defer src="./animation/controller.js?v=4"></script><script defer src="./online/client.js?v=4"></script><script defer src="./app.js?v=4"></script>
 </head>
 <body>
 <header class="topbar">
@@ -20,7 +21,7 @@
       <span class="kicker">2–6 Spieler · Lokal oder online</span>
       <h1>Die Stadt<br>gehört <em>euch.</em></h1>
       <p>Kaufe Quartiere, baue eine Stadt auf und handle clever. Würfel, Besitzkarten und Bank sind vollständig digital.</p>
-      <div class="welcome-actions"><button id="onlineBtn" class="primary big">Online spielen <span>↗</span></button><button id="newBtn" class="secondary big">Lokal spielen <span>↗</span></button><button id="continueBtn" class="secondary big" hidden>Fortsetzen <span>→</span></button></div>
+      <div class="welcome-actions"><button id="onlineBtn" class="primary big">Online spielen <span>↗</span></button><button id="newBtn" class="secondary big">Lokal spielen <span>↗</span></button><button id="resumeOnlineBtn" class="secondary big" hidden>Online-Partie fortsetzen <span>→</span></button><button id="continueBtn" class="secondary big" hidden>Fortsetzen <span>→</span></button></div>
       <p class="save-hint" id="welcomeSave">Kein Login. Spielstände bleiben auf deinem Gerät.</p>
       <a class="subtle-link" href="../">Mit echtem Brett spielen? Zur elektronischen Bank →</a>
     </div>
@@ -42,3 +43,4 @@
 <noscript>Bitte aktiviere JavaScript, um das Brettspiel zu verwenden.</noscript>
 </body>
 </html>
+

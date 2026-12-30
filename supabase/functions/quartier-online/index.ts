@@ -43,6 +43,7 @@ Deno.serve(async req=>{
   }
   assert(typeof p.code==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(p.code),'Lobbycode ungültig.');
   const row=await lookup(p.code),r=row.document,member=r.members.find((x:any)=>x.hash===h);
+  assert(r.settings?.economy!=='zurich-v4'||p.protocol===4,'Diese Partie verwendet neue Preise. Bitte aktualisiere QUARTIER.');
   if(p.op==='SNAPSHOT')return respond(await show(r,h));
   if(p.op==='JOIN'&&member)return respond(await show(r,h));
   assert(p.op==='JOIN'||p.op==='ACTION','Unbekannte Anfrage.');
@@ -64,3 +65,4 @@ Deno.serve(async req=>{
   return respond(await show(next,h));
  }catch(err){return respond({error:err instanceof Error?err.message:'Anfrage fehlgeschlagen.'},400);}
 });
+

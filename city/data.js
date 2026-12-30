@@ -22,11 +22,20 @@ const raw=[
  c('Kontrollstation','visit'),s('Grossmünster','red',225),s('Fraumünster','red',240),c('Stadtpost','post'),t('Seilbahn Rigiblick'),s('St. Peter','red',255),s('Opernhaus','sun',270),c('Quartierabgabe','tax2'),s('Paradeplatz','sun',280),s('Zürichsee','sun',295),
  c('Zur Kontrolle','detain'),s('Landesmuseum','green',310),c('Stadtleben','event'),s('Bürkliplatz','green',325),u('Seewasserwerk'),s('Zürich HB','green',340),t('Stadtbus Zürich'),c('Stadtpost','post'),s('Bahnhofstrasse','blue',370),s('Prime Tower','blue',410)
 ];
-const board=raw.map((f,id)=>{
+const makeBoard=entries=>entries.map((f,id)=>{
  const g=districts.find(d=>d.id===f.group);
  const base=Math.max(3,Math.round((f.price||0)*.065));
  return Object.freeze({...f,id,color:g?.color||null,build:g?.build||0,mortgage:f.price?Math.floor(f.price*.48):0,rents:g?[1,4,10,19,30,44].map(n=>base*n):null});
 });
+// Existing saves retain the exact original economy. New games can opt into Zürich 4.
+const board=makeBoard(raw);
+const tiers=[[60,60],[100,100,120],[140,140,160],[180,180,200],[220,220,240],[260,260,280],[300,300,320],[350,400]];
+const groupCounts={};
+const zurichBoard=makeBoard(raw.map(f=>{
+ if(f.type==='street'){const i=districts.findIndex(d=>d.id===f.group),j=groupCounts[f.group]||0;groupCounts[f.group]=j+1;return {...f,price:tiers[i][j]};}
+ return f.type==='transit'?{...f,price:200}:f.type==='utility'?{...f,price:150}:f;
+}));
+const boardFor=s=>s?.settings?.economy==='zurich-v4'?zurichBoard:board;
 const event=[
  ['festival','Stadtfestival','Dein Stand ist ein Erfolg. Die Stadt zahlt dir 95.','credit',95],
  ['bridge','Brückensanierung','Dein Beitrag zur neuen Brücke beträgt 85.','pay',85],
@@ -80,6 +89,7 @@ const tokens=[
  {id:'dragon',name:'Drache',icon:'',color:'#6eb996'},
  {id:'penguin',name:'Pinguin',icon:'',color:'#a7b5d9'}
 ];
-const data={board,districts,decks,tokens,inspection:20};
+const data={board,zurichBoard,boardFor,districts,decks,tokens,inspection:20};
 if(typeof module!=='undefined'&&module.exports)module.exports=data;else root.CityData=data;
 })(typeof globalThis!=='undefined'?globalThis:this);
+

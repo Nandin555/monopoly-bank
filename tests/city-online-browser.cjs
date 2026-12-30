@@ -22,8 +22,12 @@ const assert=require('node:assert/strict'),{chromium,webkit}=require('playwright
  await b.goto(base+'?join=ZRH7K9');await b.locator('#onlineName').fill('Ben');await b.locator('#onlineToken').selectOption('eagle');await b.locator('[data-online-op=JOIN]').click();await b.locator('[data-room-action=READY]').click();await a.locator('[data-room-action=START]').click();
  await a.locator('#board [data-field]').first().waitFor();await b.locator('#board [data-field]').first().waitFor();assert.equal(await a.locator('#board [data-field]').count(),40);assert.equal(await b.locator('#actions [data-act=ROLL]').isDisabled(),true);
  await a.locator('[data-transfer]').click();await a.locator('#transferAmount').fill('475');await a.locator('[data-transfer-confirm]').click();await b.waitForFunction(()=>document.querySelector('[data-balance=p1]')?.textContent.replace(/[^0-9]/g,'')==='1025');
- await b.reload();await b.locator('#game:not([hidden])').waitFor();assert.equal((await b.locator('[data-balance=p2]').textContent()).replace(/[^0-9]/g,''),'1975');
+ await b.evaluate(()=>sessionStorage.clear());await b.reload();await b.locator('#game:not([hidden])').waitFor();assert.equal((await b.locator('[data-balance=p2]').textContent()).replace(/[^0-9]/g,''),'1975');
+ await contexts[1].setOffline(true);await b.waitForFunction(()=>document.querySelector('.online-status')?.textContent.includes('Verbindung unterbrochen'));
+ await contexts[1].setOffline(false);await b.waitForFunction(()=>document.querySelector('.online-status')?.textContent.startsWith('Online'));
+ await b.locator('#homeBtn').click();await b.locator('[data-home-confirm]').waitFor();await b.locator('[data-home-confirm]').click();await b.locator('#resumeOnlineBtn').click();await b.locator('#game:not([hidden])').waitFor();assert.equal((await b.locator('[data-balance=p2]').textContent()).replace(/[^0-9]/g,''),'1975');
  await a.locator('#board [data-field="21"]').click();assert.match(await a.locator('#modal h2').textContent(),/Grossmünster/);assert.equal(await a.locator('.property-art svg').count(),1);await a.locator('[data-close]').click();
  for(const p of [a,b]){assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await p.screenshot({path:'/tmp/quartier-v3-'+(p===a?'ipad':'iphone')+'.png',fullPage:true});}
- assert.deepEqual(errors,[]);await browser.close();await new Promise(resolve=>api.close(resolve));console.log('Online UI: independent browser storage, invitation, roles, snapshot sync, reload and landmark cards passed (mock transport).');
+ assert.deepEqual(errors,[]);await browser.close();await new Promise(resolve=>api.close(resolve));console.log('Online UI: independent browser storage, invitation, roles, snapshot sync, reload without sessionStorage, offline recovery, return to menu, resume and landmark cards passed (mock transport).');
 })().catch(e=>{console.error(e);process.exit(1)});
+

@@ -1,7 +1,7 @@
 (function(root){
 'use strict';
 const D=typeof module!=='undefined'&&module.exports?require('./data.js'):root.CityData;
-const {board,districts,decks,tokens,inspection}=D;
+const {board,boardFor,districts,decks,tokens,inspection}=D;
 const VERSION=1,copy=x=>JSON.parse(JSON.stringify(x));
 const fail=m=>{throw new Error(m)};
 const check=(v,m)=>{if(!v)fail(m)};
@@ -20,6 +20,7 @@ function newGame(players,settings={},rng=randomInt){
  const ids=players.map((p,i)=>p.token||tokens[i].id);check(new Set(ids).size===ids.length&&ids.every(id=>tokens.some(t=>t.id===id)),'Bitte unterschiedliche Figuren wählen.');
  const config={...defaults,...settings};
  for(const key of ['start','salary','fee','tax','tax2','minBid','increment'])amount(config[key],key==='start'||key==='minBid'||key==='increment'?1:0);
+ check(config.economy===undefined||config.economy==='zurich-v4','Unbekannte Preisversion.');
  check(integer(config.interest,0,100),'Ungültiger Zinssatz.');
  return {version:VERSION,id:'city-'+Date.now()+'-'+randomInt(1000000),settings:config,players:players.map((p,i)=>({id:'p'+(i+1),name:names[i],token:ids[i],balance:config.start,pos:0,detained:false,attempts:0,permits:[],out:false})),properties:Object.fromEntries(board.filter(f=>f.price).map(f=>[f.id,{owner:null,buildings:0,mortgaged:false}])),turn:0,round:1,phase:'roll',doubles:0,extra:false,dice:[1,1],pot:0,houses:32,hotels:12,decks:{event:shuffle(decks.event.map(c=>c.id),rng),post:shuffle(decks.post.map(c=>c.id),rng)},card:null,auction:null,debt:null,history:[],lastMove:null,message:'Das Spiel beginnt am Stadttor.',winner:null,revision:0};
 }
@@ -27,8 +28,8 @@ const player=(s,id)=>s.players.find(p=>p.id===id);
 const active=s=>s.players.filter(p=>!p.out);
 const current=s=>s.players[s.turn];
 const actor=s=>s.phase==='debt'?player(s,s.debt.queue[0].from):current(s);
-const own=(s,p)=>board.filter(f=>s.properties[f.id]?.owner===p.id);
-const group=s=>board.filter(f=>f.group===s);
+const own=(s,p)=>boardFor(s).filter(f=>s.properties[f.id]?.owner===p.id);
+const group=(s,id)=>boardFor(s).filter(f=>f.group===id);
 const getCard=id=>Object.values(decks).flat().find(c=>c.id===id);
 const deckOf=id=>id.startsWith('e-')?'event':'post';
 const format=v=>Number(v).toLocaleString('de-CH');
@@ -54,10 +55,10 @@ function goTo(s,p,id,mode={}){
  let delta=(id-p.pos+40)%40;if(!delta&&id===0)delta=40;return move(s,p,delta,mode);
 }
 function rent(s,id,dice=s.dice.reduce((a,b)=>a+b,0),mode={}){
- const f=board[id],q=s.properties[id];if(!q?.owner||q.mortgaged)return 0;
+ const f=boardFor(s)[id],q=s.properties[id];if(!q?.owner||q.mortgaged)return 0;
  if(f.type==='street'){
   if(q.buildings)return f.rents[q.buildings];
-  return group(f.group).every(a=>s.properties[a.id].owner===q.owner)?f.rents[0]*2:f.rents[0];
+  return group(s,f.group).every(a=>s.properties[a.id].owner===q.owner)?f.rents[0]*2:f.rents[0];
  }
  const n=board.filter(a=>a.type===f.type&&s.properties[a.id]?.owner===q.owner).length;
  if(f.type==='transit')return [0,24,48,96,192][n]*(mode.transitDouble?2:1);
@@ -79,7 +80,7 @@ function complete(s,c){
  if(c.kind==='end')phaseEnd(s,c.message);
 }
 function land(s,p,mode={}){
- const f=board[p.pos],q=s.properties[f.id];s.card=null;s.auction=null;
+ const f=boardFor(s)[p.pos],q=s.properties[f.id];s.card=null;s.auction=null;
  if(f.price){
   if(!q.owner){s.phase='buy';s.message=f.name+' ist noch frei.';return;}
   if(q.owner===p.id||q.mortgaged){phaseEnd(s,q.mortgaged?'Dieses Grundstück ist belastet.':'Du bist auf deinem eigenen Grundstück.');return;}
@@ -116,26 +117,26 @@ function applyCard(s){
 }
 function endTurn(s){check(s.phase==='end','Beende zuerst die aktuelle Aktion.');if(s.extra&&!current(s).out&&!current(s).detained){s.extra=false;s.phase='roll';s.message='Pasch: Du darfst nochmals würfeln.';return;}
  s.extra=false;s.doubles=0;const old=s.turn;do{s.turn=(s.turn+1)%s.players.length;if(s.turn===0)s.round++;}while(s.players[s.turn].out&&s.turn!==old);s.phase='roll';s.message=current(s).name+' ist am Zug.';}
-function buy(s){check(s.phase==='buy','Aktuell kein Kauf.');const p=current(s),f=board[p.pos],q=s.properties[f.id];check(q&&!q.owner,'Nicht verfügbar.');transfer(s,p.id,'bank',f.price,'Kauf · '+f.name);q.owner=p.id;phaseEnd(s,f.name+' gehört jetzt '+p.name+'.');}
+function buy(s){check(s.phase==='buy','Aktuell kein Kauf.');const p=current(s),f=boardFor(s)[p.pos],q=s.properties[f.id];check(q&&!q.owner,'Nicht verfügbar.');transfer(s,p.id,'bank',f.price,'Kauf · '+f.name);q.owner=p.id;phaseEnd(s,f.name+' gehört jetzt '+p.name+'.');}
 function startAuction(s){check(s.phase==='buy','Aktuell keine Auktion.');const f=board[current(s).pos],ids=active(s).map(p=>p.id);s.auction={id:f.id,remaining:ids,turn:ids[0],leader:null,bid:0};s.phase='auction';s.message='Versteigerung · '+f.name;}
 function advanceAuction(s,after){const a=s.auction,ids=s.players.map(p=>p.id);const idx=ids.indexOf(after);for(let n=1;n<=ids.length;n++){const c=ids[(idx+n)%ids.length];if(a.remaining.includes(c)&&c!==a.leader){a.turn=c;return;}}
- const f=board[a.id];if(a.leader){transfer(s,a.leader,'bank',a.bid,'Versteigerung · '+f.name);s.properties[a.id].owner=a.leader;phaseEnd(s,player(s,a.leader).name+' gewinnt die Auktion für '+format(a.bid)+'.');}else phaseEnd(s,'Das Grundstück bleibt frei.');s.auction=null;}
+ const f=boardFor(s)[a.id];if(a.leader){transfer(s,a.leader,'bank',a.bid,'Versteigerung · '+f.name);s.properties[a.id].owner=a.leader;phaseEnd(s,player(s,a.leader).name+' gewinnt die Auktion für '+format(a.bid)+'.');}else phaseEnd(s,'Das Grundstück bleibt frei.');s.auction=null;}
 const minBid=s=>s.auction?.bid?s.auction.bid+s.settings.increment:s.settings.minBid;
 function bid(s,n){check(s.phase==='auction','Keine Versteigerung.');const a=s.auction,p=player(s,a.turn);amount(n,minBid(s));check(p.balance>=n,'Gebot übersteigt das Guthaben.');a.leader=p.id;a.bid=n;advanceAuction(s,p.id);}
 function pass(s){check(s.phase==='auction','Keine Versteigerung.');const a=s.auction,id=a.turn;a.remaining=a.remaining.filter(x=>x!==id);advanceAuction(s,id);}
-function management(s,id){check(['roll','end','debt'].includes(s.phase),'Schliesse zuerst die Feldaktion ab.');const a=actor(s),q=s.properties[id];check(q&&q.owner===a.id,'Das Grundstück gehört nicht dem aktiven Verwalter.');return [a,board[id],q];}
-function build(s,id,adding){const [p,f,q]=management(s,id);check(f.type==='street','Hier kann nicht gebaut werden.');const g=group(f.group).map(a=>s.properties[a.id]);check(g.every(a=>a.owner===p.id),'Vollständiges Quartier erforderlich.');
+function management(s,id){check(['roll','end','debt'].includes(s.phase),'Schliesse zuerst die Feldaktion ab.');const a=actor(s),q=s.properties[id];check(q&&q.owner===a.id,'Das Grundstück gehört nicht dem aktiven Verwalter.');return [a,boardFor(s)[id],q];}
+function build(s,id,adding){const [p,f,q]=management(s,id);check(f.type==='street','Hier kann nicht gebaut werden.');const g=group(s,f.group).map(a=>s.properties[a.id]);check(g.every(a=>a.owner===p.id),'Vollständiges Quartier erforderlich.');
  if(adding){check(g.every(a=>!a.mortgaged),'Belastete Grundstücke blockieren den Ausbau.');check(q.buildings<5&&q.buildings===Math.min(...g.map(a=>a.buildings)),'Gleichmässig bauen (höchstens ein Hotel).');if(q.buildings===4){check(s.hotels>0,'Keine Hotels verfügbar.');transfer(s,p.id,'bank',f.build,'Hotel · '+f.name);s.hotels--;s.houses+=4;}else{check(s.houses>0,'Keine Häuser verfügbar.');transfer(s,p.id,'bank',f.build,'Haus · '+f.name);s.houses--;}q.buildings++;}
  else{check(q.buildings>0&&q.buildings===Math.max(...g.map(a=>a.buildings)),'Gleichmässig verkaufen.');if(q.buildings===5){check(s.houses>=4,'Für den Rückbau sind vier Häuser erforderlich.');s.hotels++;s.houses-=4;}else s.houses++;q.buildings--;transfer(s,'bank',p.id,Math.floor(f.build/2),'Gebäudeverkauf · '+f.name);}
 }
-function mortgage(s,id,release){const [p,f,q]=management(s,id);if(release){check(q.mortgaged,'Nicht belastet.');transfer(s,p.id,'bank',f.mortgage+Math.ceil(f.mortgage*s.settings.interest/100),'Hypothek lösen · '+f.name);q.mortgaged=false;}else{check(!q.mortgaged,'Bereits belastet.');check(!f.group||group(f.group).every(a=>s.properties[a.id].buildings===0),'Zuerst alle Gebäude im Quartier verkaufen.');q.mortgaged=true;transfer(s,'bank',p.id,f.mortgage,'Hypothek · '+f.name);}}
+function mortgage(s,id,release){const [p,f,q]=management(s,id);if(release){check(q.mortgaged,'Nicht belastet.');transfer(s,p.id,'bank',f.mortgage+Math.ceil(f.mortgage*s.settings.interest/100),'Hypothek lösen · '+f.name);q.mortgaged=false;}else{check(!q.mortgaged,'Bereits belastet.');check(!f.group||group(s,f.group).every(a=>s.properties[a.id].buildings===0),'Zuerst alle Gebäude im Quartier verkaufen.');q.mortgaged=true;transfer(s,'bank',p.id,f.mortgage,'Hypothek · '+f.name);}}
 function trade(s,a){
  check(['roll','end','debt'].includes(s.phase),'Handel aktuell nicht möglich.');const p=actor(s),other=player(s,a.other);check(other&&!other.out&&other!==p,'Ungültiger Handelspartner.');
  const list=(v)=>Array.isArray(v)?v:[],give=list(a.give),take=list(a.take),giveCards=list(a.giveCards),takeCards=list(a.takeCards),g=amount(a.cashGive??0),t=amount(a.cashTake??0);
  check(g||t||give.length||take.length||giveCards.length||takeCards.length,'Leeres Angebot.');
- for(const [ids,owner] of [[give,p],[take,other]]){check(new Set(ids).size===ids.length,'Doppelte Grundstücke.');for(const id of ids){const f=board[id],q=s.properties[id];check(q&&q.owner===owner.id,'Eigentum hat sich geändert.');check(!f.group||group(f.group).every(x=>s.properties[x.id].buildings===0),'Bebaute Quartiere zuerst räumen.');}}
+ for(const [ids,owner] of [[give,p],[take,other]]){check(new Set(ids).size===ids.length,'Doppelte Grundstücke.');for(const id of ids){const f=boardFor(s)[id],q=s.properties[id];check(q&&q.owner===owner.id,'Eigentum hat sich geändert.');check(!f.group||group(s,f.group).every(x=>s.properties[x.id].buildings===0),'Bebaute Quartiere zuerst räumen.');}}
  for(const [ids,owner] of [[giveCards,p],[takeCards,other]])check(new Set(ids).size===ids.length&&ids.every(id=>owner.permits.includes(id)),'Ungültige Freigabekarte.');
- const fee=ids=>ids.reduce((n,id)=>n+(s.properties[id].mortgaged?Math.ceil(board[id].mortgage*s.settings.interest/100):0),0);
+ const fee=ids=>ids.reduce((n,id)=>n+(s.properties[id].mortgaged?Math.ceil(boardFor(s)[id].mortgage*s.settings.interest/100):0),0);
  const pFee=fee(take),oFee=fee(give);check(Number.isSafeInteger(p.balance+t-g)&&Number.isSafeInteger(other.balance+g-t)&&p.balance+t-g>=pFee&&other.balance+g-t>=oFee,'Handel oder Hypothekengebühr nicht finanzierbar.');
  if(g>t)transfer(s,p.id,other.id,g-t,'Handel');if(t>g)transfer(s,other.id,p.id,t-g,'Handel');
  if(pFee)transfer(s,p.id,'bank',pFee,'Hypothekenübernahme');if(oFee)transfer(s,other.id,'bank',oFee,'Hypothekenübernahme');
@@ -167,6 +168,7 @@ function validate(s){
  check(s&&s.version===VERSION&&Array.isArray(s.players)&&s.players.length>=2&&s.players.length<=6,'Ungültiger Spielstand.');
  check(s.settings&&typeof s.settings==='object'&&integer(s.revision)&&integer(s.round,1)&&Array.isArray(s.history)&&s.history.length<=500,'Ungültige Spieldaten.');
  for(const k of ['start','salary','fee','tax','tax2','minBid','increment'])check(integer(s.settings[k],['start','minBid','increment'].includes(k)?1:0),'Ungültige Einstellungen.');
+ check(s.settings.economy===undefined||s.settings.economy==='zurich-v4','Unbekannte Preisversion.');
  check(integer(s.settings.interest,0,100)&&Array.isArray(s.dice)&&s.dice.length===2&&s.dice.every(v=>integer(v,1,6))&&integer(s.doubles,0,2),'Ungültige Würfeldaten.');
  check(new Set(s.players.map(p=>p.id)).size===s.players.length&&new Set(s.players.map(p=>p.token)).size===s.players.length&&s.players.every(p=>typeof p.id==='string'&&typeof p.name==='string'&&p.name.trim()&&p.name.length<=28&&tokens.some(t=>t.id===p.token)&&Array.isArray(p.permits)&&integer(p.attempts,0,3)&&typeof p.out==='boolean'&&typeof p.detained==='boolean'),'Ungültige Spieler.');
  check(s.properties&&Object.keys(s.properties).length===board.filter(f=>f.price).length&&s.decks&&Array.isArray(s.decks.event)&&Array.isArray(s.decks.post),'Ungültige Grundstücke oder Stapel.');
@@ -205,6 +207,13 @@ function dispatch(previous,a){
  }
  validate(s);return s;
 }
-const api={VERSION,defaults,newGame,dispatch,validate,randomInt,shuffle,player,active,current,actor,own,rent,minBid,getCard,format};
+function managementPreview(previous,a){
+ const s=copy(previous);
+ check(['BUILD','SELL','MORTGAGE','REDEEM'].includes(a.type),'Keine Bauaktion.');
+ if(a.type==='BUILD'||a.type==='SELL')build(s,a.id,a.type==='BUILD');else mortgage(s,a.id,a.type==='REDEEM');
+ return s;
+}
+const api={managementPreview,VERSION,defaults,newGame,dispatch,validate,randomInt,shuffle,player,active,current,actor,own,rent,minBid,getCard,format};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.CityEngine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
+
