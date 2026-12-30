@@ -5,7 +5,7 @@ const E=require('../city/engine.js'),D=require('../city/data.js');
  const engine=process.env.BROWSER_ENGINE==='webkit'?webkit:chromium;
  const browser=await engine.launch({headless:true,...(engine===chromium?{args:['--no-sandbox'],...(process.env.CHROMIUM?{executablePath:process.env.CHROMIUM}:{})}:{})});
  try{
- for(const [width,height] of [[390,844],[768,1024],[1024,768],[1440,900]]){
+ for(const [width,height] of [[390,844],[768,1024],[1024,768],[1280,720],[1440,900]]){
   const context=await browser.newContext({viewport:{width,height},hasTouch:width<1200,serviceWorkers:'block',reducedMotion:'reduce'});
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   let fixture=E.newGame([{name:'Anna',token:'fox'},{name:'Ben',token:'eagle'}],{economy:'zurich-v4',animations:false});
@@ -14,7 +14,9 @@ const E=require('../city/engine.js'),D=require('../city/data.js');
   fixture.properties[6].owner='p2';E.validate(fixture);
   await page.addInitScript(s=>{if(!localStorage.getItem('quartier.digital.v1'))localStorage.setItem('quartier.digital.v1',JSON.stringify(s));},fixture);
   await page.goto('http://127.0.0.1:8765/city/');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Startmenü überläuft '+width);
   await page.locator('#continueBtn').click();
+  if(width>=1200){const board=await page.locator('#boardViewport').boundingBox();assert.ok(board.y+board.height<=height,'Brett abgeschnitten '+width+'×'+height);}
   const entry=page.locator('#buildBtn');
   assert.ok(await entry.isVisible());const box=await entry.boundingBox();assert.ok(box.height>=44&&box.y>=0&&box.y+box.height<=height,'Bauen ausserhalb des Startbildschirms '+width);
   await (width<1200?entry.tap():entry.click());

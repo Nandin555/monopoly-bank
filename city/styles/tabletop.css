@@ -10,6 +10,9 @@ body{background:var(--body-bg);background-image:repeating-linear-gradient(105deg
 .brand-icon{border:1px solid #e8ca94;background:#e8ce9b;color:#19352c;border-radius:3px;box-shadow:inset 0 0 0 2px #b79a6d}
 .wordmark strong{font-family:Georgia,'Times New Roman',serif;letter-spacing:.07em;font-size:19px}
 .hero-copy h1{letter-spacing:-.04em}
+/* The rotated preview and its glow must not widen the page. */
+.welcome{overflow-x:clip}
+.hero-board{min-width:0}
 .hero-badge{display:none}
 .hero-board #previewBoard,.board-viewport{border-radius:4px;border-color:#a78359;border-top-color:#dbc29a;border-left-color:#cfb18b;border-bottom-color:#926f4b;border-right-color:#9d7953;box-shadow:0 5px 0 #5e4936,0 13px 24px #0005}
 .board-surface{background:#7f8d7b}
@@ -64,7 +67,7 @@ dialog[data-view=property]{width:min(570px,calc(100vw - 24px))}
 .money-note{position:absolute;width:62px;height:32px;border:1px solid #53694b;border-radius:2px;background:var(--note,#d2e1b1);color:#263b30;display:grid;grid-template-columns:1fr auto;align-items:center;padding:4px;box-shadow:inset 0 0 0 2px #ffffee88,0 3px 7px #0006;font-family:Georgia,serif;font-weight:bold}
 .money-note b{font-size:16px;line-height:1}.money-note span{font-size:5px;line-height:1;letter-spacing:.06em}.money-note svg{height:19px;width:22px;grid-column:2;grid-row:1/3}
 [data-theme=light] .property-banner{color:white}
-@media(min-width:1200px){.game-layout{grid-template-columns:minmax(148px,188px) minmax(0,1fr) minmax(230px,285px)}.player-card{padding:8px}.player-card.active{padding:7px}.board-viewport{width:min(100%,calc(100dvh - 151px))}}
+@media(min-width:1200px){.game-layout{grid-template-columns:minmax(148px,188px) minmax(0,1fr) minmax(230px,285px)}.player-card{padding:8px}.player-card.active{padding:7px}.board-viewport{width:min(100%,max(240px,calc(100dvh - 230px)))}}
 @media(max-width:740px){.topbar .wordmark strong{font-size:14px}.board-tools button{font-size:10px}.property-art,.property-art svg{max-height:155px}.trade-box{padding:7px}.trade-mini-art{display:none}.checklist{max-height:220px}.trade-box .trade-side-title{font-size:18px}.trade-box .trade-person{gap:4px}.trade-person svg{width:32px;height:32px}dialog[data-view=trade],dialog[data-view=offers],dialog[data-view=property]{width:100%;max-width:100%}.property-buttons{grid-template-columns:1fr}.action-card h2{font-size:23px}}
 @media(max-width:400px){.trade-box .trade-person{flex-direction:column;align-items:flex-start}.trade-box .trade-person h3{font-size:13px}.checklist label{font-size:11px}}
 
