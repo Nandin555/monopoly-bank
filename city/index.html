@@ -6,9 +6,9 @@
 <title>Quartier · Die Stadt gehört euch</title>
 <link rel="stylesheet" href="./city.css?v=2">
 <link rel="stylesheet" href="./styles/premium.css?v=3">
-<link rel="stylesheet" href="./styles/tabletop.css?v=4">
+<link rel="stylesheet" href="./styles/tabletop.css?v=4.1">
 <script defer src="./data.js?v=4"></script><script defer src="./engine.js?v=4"></script>
-<script defer src="./ui/art.js?v=4"></script><script defer src="./ui/landmarks.js?v=4"></script><script defer src="./ui/board-view.js?v=4"></script><script defer src="./animation/dice.js?v=2"></script><script defer src="./animation/controller.js?v=4"></script><script defer src="./online/client.js?v=4"></script><script defer src="./app.js?v=4"></script>
+<script defer src="./ui/art.js?v=4"></script><script defer src="./ui/landmarks.js?v=4"></script><script defer src="./ui/board-view.js?v=4"></script><script defer src="./animation/dice.js?v=2"></script><script defer src="./animation/controller.js?v=4"></script><script defer src="./online/client.js?v=4"></script><script defer src="./app.js?v=4.1"></script>
 </head>
 <body>
 <header class="topbar">
@@ -31,6 +31,7 @@
     <aside class="player-panel"><div class="panel-title"><h2>Spieler</h2><span class="mini" id="roundLabel"></span></div><div id="players"></div><div class="treasury"><div><span>Freies Parken</span><b id="parkTotal">0</b></div><small>Bankgeld unbegrenzt · Nur Spielwährung</small></div></aside>
     <section class="board-panel">
       <div class="board-top"><span id="turnInfo">Am Zug</span><div class="board-tools"><button id="zoomOut" class="ghost square" aria-label="Brett verkleinern">−</button><button id="zoomIn" class="ghost square" aria-label="Brett vergrössern">+</button><button id="zoomReset" class="ghost" aria-label="Gesamtansicht">Gesamt</button><button id="fieldsBtn" class="ghost" aria-label="Alle Spielfelder">Felder</button><button id="fullBtn" class="ghost square" aria-label="Vollbild">⛶</button></div></div>
+      <button id="buildBtn" class="primary build-entry" data-build-menu><span class="build-entry-icon" aria-hidden="true">⌂</span><span><strong>Bauen</strong><small>Häuser &amp; Hotels</small></span><span id="buildCount" class="build-entry-count"></span><span aria-hidden="true">›</span></button>
       <div id="boardViewport" class="board-viewport"><div id="boardSurface" class="board-surface"><div id="board"></div><div class="dice-stage" id="diceStage"><div class="dice-pair" id="dicePair"></div><div class="dice-label" id="diceLabel" role="status" aria-live="polite">Bereit zum Würfeln</div></div></div></div>
       <div class="board-bottom"><span><i class="legend-circle"></i> Eigentümerfarbe</span><span><i class="legend-house"></i> Haus</span><span><i class="legend-hotel"></i> Hotel</span><span>⌁ Hypothek</span><span id="bankAnchor">Bank · ∞</span></div>
     </section>

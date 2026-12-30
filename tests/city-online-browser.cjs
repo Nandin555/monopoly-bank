@@ -27,6 +27,21 @@ const assert=require('node:assert/strict'),{chromium,webkit}=require('playwright
  await contexts[1].setOffline(false);await b.waitForFunction(()=>document.querySelector('.online-status')?.textContent.startsWith('Online'));
  await b.locator('#homeBtn').click();await b.locator('[data-home-confirm]').waitFor();await b.locator('[data-home-confirm]').click();await b.locator('#resumeOnlineBtn').click();await b.locator('#game:not([hidden])').waitFor();assert.equal((await b.locator('[data-balance=p2]').textContent()).replace(/[^0-9]/g,''),'1975');
  await a.locator('#board [data-field="21"]').click();assert.match(await a.locator('#modal h2').textContent(),/Grossmünster/);assert.equal(await a.locator('.property-art svg').count(),1);await a.locator('[data-close]').click();
+
+ // A server-side fixture supplies complete and incomplete districts without bypassing the actual build action.
+ room.game.properties[1].owner='p1';room.game.properties[2].owner='p1';room.game.properties[5].owner='p2';
+ room.game.revision++;room.revision++;
+ await a.waitForFunction(()=>document.querySelector('#buildCount')?.textContent==='2 Grundstücke');
+ await b.waitForFunction(()=>document.querySelector('#buildCount')?.textContent==='1 Grundstück');
+ await a.locator('#buildBtn').tap();await b.locator('#buildBtn').tap();
+ assert.match(await b.locator('dialog[data-view=build]').innerText(),/Du kannst bauen, sobald du wieder an der Reihe bist/);
+ assert.ok(await b.locator('[data-build-property="5"] [data-act=BUILD]').isDisabled());
+ await a.locator('[data-build-property="1"] [data-act=BUILD]').tap();
+ await a.locator('[data-build-property="1"]').getByText('1 Haus',{exact:true}).waitFor();
+ assert.equal(room.game.properties[1].buildings,1);
+ await b.waitForFunction(()=>document.querySelector('.build-summary')?.textContent.includes('31 Häuser'));
+ assert.equal(await b.locator('[data-build-property="1"]').count(),0);
+ await a.locator('dialog [data-close]').first().click();await b.locator('dialog [data-close]').first().click();
  for(const p of [a,b]){assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await p.screenshot({path:'/tmp/quartier-v3-'+(p===a?'ipad':'iphone')+'.png',fullPage:true});}
  assert.deepEqual(errors,[]);await browser.close();await new Promise(resolve=>api.close(resolve));console.log('Online UI: independent browser storage, invitation, roles, snapshot sync, reload without sessionStorage, offline recovery, return to menu, resume and landmark cards passed (mock transport).');
 })().catch(e=>{console.error(e);process.exit(1)});

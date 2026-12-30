@@ -31,6 +31,7 @@ jobs:
           node tests/city-browser.cjs
           node tests/city-graphics-browser.cjs
           node tests/city-online-browser.cjs
+          node tests/city-build-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -53,6 +54,7 @@ jobs:
           for i in $(seq 1 20); do curl -fs http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
           BROWSER_ENGINE=webkit node tests/city-graphics-browser.cjs
           BROWSER_ENGINE=webkit node tests/city-online-browser.cjs
+          BROWSER_ENGINE=webkit node tests/city-build-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
