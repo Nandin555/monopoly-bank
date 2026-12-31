@@ -118,9 +118,9 @@ function mount(){
 function update(s){
  const prior=game;game=s;if(!s)return;mount();
  if(prior?.id!==s.id){pose={...Cam.HOME};tween=null;followRestore=null;}
- if(isOn())applyCamera();else root.CityTokens?.paintBoard(scene.board,null);root.CityCardDecks?.paint(scene.board,null);
+ if(isOn())applyCamera();else {root.CityTokens?.paintBoard(scene.board,null);root.CityCardDecks?.paint(scene.board,null);}
 }
-function invalidate(){if(scene&&!isOn())root.CityTokens?.paintBoard(scene.board,null);root.CityCardDecks?.paint(scene.board,null);}
+function invalidate(){if(scene&&!isOn()){root.CityTokens?.paintBoard(scene.board,null);root.CityCardDecks?.paint(scene.board,null);}}
 const api={project,frameFaces,frameMarkup,update,invalidate,setPrefs,reset,zoomBy,focusCurrent,followField,endFollow,isOn};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.City3D=api;
 })(typeof window!=='undefined'?window:globalThis);
