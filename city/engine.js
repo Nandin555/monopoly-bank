@@ -44,7 +44,7 @@ function transfer(s,from,to,n,reason){
 }
 const feeRecipient=s=>s.settings.park&&s.settings.feesToPark?'park':'bank';
 function phaseEnd(s,msg='Du kannst deinen Zug beenden.'){s.phase='end';s.message=msg;}
-function detain(s,p){p.pos=inspection;p.detained=true;p.attempts=0;s.extra=false;s.doubles=0;s.lastMove={player:p.id,path:[inspection],jump:true};phaseEnd(s,p.name+' muss zur Gefängnis.');}
+function detain(s,p){p.pos=inspection;p.detained=true;p.attempts=0;s.extra=false;s.doubles=0;s.lastMove={player:p.id,path:[inspection],jump:true};phaseEnd(s,p.name+' muss zur Kontrollstation.');}
 function move(s,p,steps,mode={}){
  const path=[];let pos=p.pos;
  if(steps!==0)for(let i=0;i<Math.abs(steps);i++){pos=(pos+(steps>0?1:39))%40;path.push(pos);if(steps>0&&pos===0&&mode.salary!==false)transfer(s,'bank',p.id,s.settings.salary,'Rundengehalt');}
@@ -193,7 +193,7 @@ function dispatch(previous,a){
   case 'PASS':pass(s);break;
   case 'CARD':applyCard(s);break;
   case 'END':endTurn(s);break;
-  case 'RELEASE_PAY':{const p=current(s);check(s.phase==='roll'&&p.detained,'Nicht in der Gefängnis.');settle(s,[{from:p.id,to:feeRecipient(s),amount:s.settings.fee,reason:'Kontrollgebühr'}],{kind:'release',player:p.id});break;}
+  case 'RELEASE_PAY':{const p=current(s);check(s.phase==='roll'&&p.detained,'Nicht in der Kontrollstation.');settle(s,[{from:p.id,to:feeRecipient(s),amount:s.settings.fee,reason:'Kontrollgebühr'}],{kind:'release',player:p.id});break;}
   case 'RELEASE_CARD':{const p=current(s);check(s.phase==='roll'&&p.detained&&p.permits.length,'Keine Freigabekarte verfügbar.');const id=p.permits.shift();s.decks[deckOf(id)].push(id);p.detained=false;p.attempts=0;s.message='Freigabekarte verwendet.';break;}
   case 'BUILD':build(s,a.id,true);break;
   case 'SELL':build(s,a.id,false);break;
