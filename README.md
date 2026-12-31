@@ -107,3 +107,15 @@ Die zwölf bereits vorhandenen, stilisierten Zürich-GLB-Modelle werden im über
 Das HUD zeigt in der mobilen Ansicht alle Spieler ohne Überlagerung mit dem Parktopf. Die Handelsübersicht fasst die ausgewählten Güter live zusammen; Transaktionseffekte zeigen Zahlungsausgang und -eingang. In einer unterbrochenen Online-Verbindung sind neue Aktionen bis zum nächsten erfolgreichen Serverabgleich gesperrt. Die bisherige Gastidentität und der Spielplatz bleiben erhalten. Animationen verändern keine Spielbeträge.
 
 Tests: `node --test tests/city-3d.test.cjs` (Kamera-Mathematik, invertierbare Projektion, Modell- und Gebäuderegeln). `node tests/city-3d-browser.cjs` bei laufendem lokalen HTTP-Server auf Port 8765; echte WebGL-Software-Rendering-Tests in Chromium, zusätzlich die bestehenden Bank/City/Online-Browser-Regressionstests.
+
+## QUARTIER – vereinfachtes 3D-Brett (v7)
+
+Nur das Spielbrett und die animierten Würfel sind räumlich. Die Holzseiten des
+Bretts werden aus dreidimensionalen Eckkoordinaten auf die SVG-Ansicht projiziert,
+während alle Figuren, Häuser, Hotels, Zürcher Illustrationen und Besitzkarten
+zweidimensional bleiben. Drehen, Neigen, Zoomen und die flache Brettansicht
+bleiben verfügbar. Keine WebGL-Pflicht, keine GLB-Downloads beim Spielen.
+Die früheren Modelle bleiben als Archiv im Repository, werden aber nicht
+mehr durch das Spiel geladen. Spielregeln, lokale Speicherstände, Bank und
+Online-Protokoll bleiben unverändert. Der Browser-Test prüft auch Geräte ohne
+WebGL sowie die sichtbaren 2D-Marken und die getrennten CSS-3D-Würfel.
