@@ -45,6 +45,7 @@ function applyCamera(){
  scene.board.style.transform='matrix('+[m.a,m.b,m.c,m.d,m.tx*unit,m.ty*unit].join(',')+')';
  scene.frame.innerHTML=frameMarkup(pose);
  root.CityTokens?.paintBoard(scene.board,pose);
+ root.CityCardDecks?.paint(scene.board,pose);
  scene.surface.classList.toggle('camera-reversed',Math.cos(pose.yaw)<0);
  scene.surface.dataset.cameraYaw=pose.yaw.toFixed(4);scene.surface.dataset.cameraZoom=pose.zoom.toFixed(3);scene.surface.dataset.cameraTilt=pose.tilt.toFixed(3);
  const dice=scene.surface.querySelector('#diceStage'),p=project(550,0,548,pose);
@@ -78,7 +79,7 @@ function syncMode(){
  if(b){b.setAttribute('aria-pressed',String(on));b.querySelector('strong').textContent=on?'3D':'2D';b.querySelector('small').textContent=on?'Brett flach':'Brett räumlich';b.disabled=false;}
  if(controls)controls.hidden=!on;
  if(on){const vp=document.getElementById('boardViewport');scene.surface.style.width='100%';if(vp){vp.scrollLeft=0;vp.scrollTop=0;}applyCamera();schedule();}
- else {tween=null;followRestore=null;scene.board.style.removeProperty('transform');root.CityTokens?.paintBoard(scene.board,null);scene.surface.classList.remove('camera-reversed');const dice=scene.surface.querySelector('#diceStage');if(dice){dice.style.removeProperty('left');dice.style.removeProperty('top');dice.classList.remove('dice-outside');}if(frame){cancelAnimationFrame(frame);frame=0;}}
+ else {tween=null;followRestore=null;scene.board.style.removeProperty('transform');root.CityTokens?.paintBoard(scene.board,null);root.CityCardDecks?.paint(scene.board,null);scene.surface.classList.remove('camera-reversed');const dice=scene.surface.querySelector('#diceStage');if(dice){dice.style.removeProperty('left');dice.style.removeProperty('top');dice.classList.remove('dice-outside');}if(frame){cancelAnimationFrame(frame);frame=0;}}
 }
 function bindGesture(surface){
  const point=e=>({x:e.clientX,y:e.clientY});
@@ -117,9 +118,9 @@ function mount(){
 function update(s){
  const prior=game;game=s;if(!s)return;mount();
  if(prior?.id!==s.id){pose={...Cam.HOME};tween=null;followRestore=null;}
- if(isOn())applyCamera();else root.CityTokens?.paintBoard(scene.board,null);
+ if(isOn())applyCamera();else root.CityTokens?.paintBoard(scene.board,null);root.CityCardDecks?.paint(scene.board,null);
 }
-function invalidate(){if(scene&&!isOn())root.CityTokens?.paintBoard(scene.board,null);}
+function invalidate(){if(scene&&!isOn())root.CityTokens?.paintBoard(scene.board,null);root.CityCardDecks?.paint(scene.board,null);}
 const api={project,frameFaces,frameMarkup,update,invalidate,setPrefs,reset,zoomBy,focusCurrent,followField,endFollow,isOn};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.City3D=api;
 })(typeof window!=='undefined'?window:globalThis);

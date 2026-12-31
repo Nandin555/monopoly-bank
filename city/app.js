@@ -170,7 +170,7 @@ async function perform(a,origin=''){
  await present(next,a);
 }
 async function present(next,a){
- const prev=state,before=modalType;busy=true;state=next;save(next);if(!onlineMode)inspected=null;
+ const prev=state,before=modalType,cardOrigin=window.CityCardMotion.capture();busy=true;state=next;save(next);if(!onlineMode)inspected=null;
  // Commit exactly once before presentation. Never render next-phase actions while moving.
  const keepModal=before==='build'||onlineMode&&['trade','offers','settings','leave','rules','history','field','fields','property'].includes(before)&&a.remote;
  if($('modal').open&&!keepModal)closeModal();
@@ -179,6 +179,7 @@ async function present(next,a){
  const c=new Motion.AnimationController({...prefs,speed:reduce()?'off':prefs.speed},next.revision);activeController=c;
  if(c.enabled){$('actions').innerHTML='<div class="action-card progress-card" role="status"><div class="progress-indicator"></div><h2 id="motionTitle">'+(a.type==='ROLL'?'Würfelt …':'Aktion wird ausgeführt …')+'</h2><p>Der Spielstand ist gespeichert.</p></div>';}
  try{
+  if(prev.card&&a.type==='CARD'&&prev.card.id!==next.card?.id){if($('motionTitle'))$('motionTitle').textContent='Karte wird abgelegt …';await window.CityCardMotion.putBack($('board'),prev,next,c,cardOrigin);}
   if(a.type==='ROLL'){$('diceLabel').textContent='Würfelt …';effectSound('roll');await Dice.roll($('dicePair'),next.dice,c);$('diceLabel').textContent='Wurf '+next.dice.join(' + ')+' = '+next.dice.reduce((x,y)=>x+y,0)+(next.extra?' · Pasch!':'');effectSound('land');vibrate();if($('motionTitle'))$('motionTitle').textContent='Figur bewegt sich …';}
   if(next.lastMove){if(c.enabled)window.City3D?.followField(next.lastMove.path?.at(-1));await Motion.movement($('board'),prev,next,c,effectSound);}
   if(next.phase==='card'&&prev.card?.id!==next.card?.id){effectSound('card');await Motion.card($('board'),next,c);}

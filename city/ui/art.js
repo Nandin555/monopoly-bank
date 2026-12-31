@@ -63,9 +63,7 @@ function city(prefix){
  v+='<g transform="translate(680 711) rotate(-8)"><path d="M-45-39H45V30H-45Z" fill="#d7c398" stroke="#9c9274" stroke-width="2"/><path d="M-45-24H45M-45 15H45" stroke="#9f8560" stroke-width="5"/><path d="M-40 -5H40" stroke="#f1e8cf" stroke-width="2" stroke-dasharray="7 6"/></g><ellipse cx="550" cy="557" rx="170" ry="90" fill="#ede8d5" stroke="#aebdaf" stroke-width="2"/><ellipse cx="550" cy="557" rx="148" ry="70" fill="none" stroke="#bcb6a0" stroke-width="1.5" stroke-dasharray="8 7"/>';
  for(const [x,y,s] of [[155,450,1.1],[201,470,.88],[266,456,1],[337,473,.85],[753,457,1],[790,476,.8],[855,451,1],[918,459,.9],[170,641,1],[231,617,.8],[276,641,1.2],[819,636,1],[883,616,1.1],[929,658,1],[312,853,1.1],[364,883,.8],[718,880,1.1],[769,850,.8]])v+=tree(x,y,s);
  v+='<text x="550" y="174" text-anchor="middle" fill="#29483f" font-size="51" font-weight="900" letter-spacing="10">QUARTIER.</text><text x="550" y="202" text-anchor="middle" fill="#587263" font-size="13" font-weight="800" letter-spacing="4">DIE STADT GEHÖRT EUCH</text>';
- for(const [x,t,label,c] of [[237,'event','STADTLEBEN','#315d73'],[743,'post','STADTPOST','#747a4c']]){
- v+='<g data-deck-art="'+t+'" transform="translate('+x+' 550) rotate('+(t==='event'?-8:8)+' 60 40)"><rect x="4" y="8" width="116" height="78" rx="9" fill="#53675b" opacity=".38"/><rect x="2" y="3" width="116" height="78" rx="9" fill="#c9bc94"/><rect width="116" height="78" rx="9" fill="'+c+'" stroke="#e4ca8e" stroke-width="2"/><rect x="6" y="6" width="104" height="66" rx="6" fill="none" stroke="#dfc58e" stroke-opacity=".6"/><g transform="translate(58 30) scale(.72)">'+icon({type:t})+'</g><text x="58" y="64" fill="#f5e9c9" font-size="10" font-weight="900" text-anchor="middle" letter-spacing="1">'+label+'</text></g>';
- }
+ for(const [x,t,angle] of [[230,'event',-8],[737,'post',8]])v+=root.CityCardDecks.stack(t,x,550,angle);
 
  return v;
 }
