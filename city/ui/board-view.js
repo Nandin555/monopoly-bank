@@ -4,13 +4,13 @@
 const D=root.CityData,E=root.CityEngine,A=root.CityArt,esc=A.esc,fmt=E.format;
 const coord=i=>i<11?{x:10-i,y:10}:i<21?{x:0,y:20-i}:i<31?{x:i-20,y:0}:{x:10,y:i-30};
 const center=i=>{const c=coord(i);return [(c.x+.5)*100,(c.y+.5)*100];};
-const splits={Himmelspromenade:['Himmels-','promenade'],Bernsteingasse:['Bernstein-','gasse'],Kontrollstation:['Kontroll-','station'],Quartierabgabe:['Quartier-','abgabe'],'Nordlicht-Turm':['Nordlicht-','Turm'],Tannenplateau:['Tannen-','plateau'],Blütenpassage:['Blüten-','passage']};
+const splits={Elektrizitätswerk:['Elektrizitäts-','werk'],Himmelspromenade:['Himmels-','promenade'],Bernsteingasse:['Bernstein-','gasse'],Kontrollstation:['Kontroll-','station'],Quartierabgabe:['Quartier-','abgabe'],'Nordlicht-Turm':['Nordlicht-','Turm'],Tannenplateau:['Tannen-','plateau'],Blütenpassage:['Blüten-','passage']};
 function lines(name){return splits[name]|| (name.length>12&&name.includes(' ')?name.split(' '):[name]);}
 function color(p){return D.tokens.find(t=>t.id===p.token)?.color||'#8eaa9f';}
 function tile(f,preview){
- const pos=coord(f.id),corner=f.id%10===0,label=lines(f.name),size=label.some(l=>l.length>12)?10.1:12,landmark=root.CityLandmarks?.available(f.id);
- const labelY=f.color?25:22,artY=label.length>1?38:29;
- return '<g class="field" data-field="'+f.id+'" transform="translate('+pos.x*100+' '+pos.y*100+')" '+(preview?'':'tabindex="0" role="button" aria-label="'+esc(f.name+(f.price?', '+fmt(f.price):''))+'"')+'><title>'+esc(f.name)+'</title><rect class="tile-bg" x="1" y="1" width="98" height="98" fill="'+(corner?'#d4e1d4':'#faf4e4')+'" stroke="#7c8c80" stroke-width="1.5"/><path d="M3 97V3H97" fill="none" stroke="#fffdf2" stroke-width="1"/>'+(f.color?'<rect x="2" y="2" width="96" height="12" fill="'+f.color+'"/>':'<rect x="3" y="3" width="94" height="4" fill="#658478"/>')+'<text text-anchor="middle" x="50" y="'+labelY+'" class="field-label" font-size="'+size+'">'+label.map((l,i)=>'<tspan x="50" dy="'+(i?11:0)+'">'+esc(l)+'</tspan>').join('')+'</text>'+(landmark?'<g transform="translate(15 '+artY+') scale(.5)" pointer-events="none">'+root.CityLandmarks.model(f.id)+'</g>':'<g transform="translate(50 '+(artY+18)+')">'+A.icon(f,.74)+'</g>')+'<rect x="1" y="87" width="98" height="11" fill="#faf4e4" opacity=".95"/><text class="tile-value field-price" x="50" y="96" text-anchor="middle" font-size="11.7">'+(f.price?fmt(f.price):'')+'</text><g class="tile-marks" pointer-events="none"></g></g>';
+ const pos=coord(f.id),corner=f.id%10===0,label=lines(f.name),size=Math.min(14.2,156/Math.max(...label.map(l=>l.length))),landmark=root.CityLandmarks?.available(f.id);
+ const labelY=f.color?26:23,artY=label.length>1?40:31;
+ return '<g class="field" data-field="'+f.id+'" transform="translate('+pos.x*100+' '+pos.y*100+')" '+(preview?'':'tabindex="0" role="button" aria-label="'+esc(f.name+(f.price?', '+fmt(f.price):''))+'"')+'><title>'+esc(f.name)+'</title><rect class="tile-bg" x="1" y="1" width="98" height="98" fill="'+(corner?'#d4e1d4':'#faf4e4')+'" stroke="#7c8c80" stroke-width="1.5"/><path d="M3 97V3H97" fill="none" stroke="#fffdf2" stroke-width="1"/>'+(f.color?'<rect x="2" y="2" width="96" height="12" fill="'+f.color+'"/>':'<rect x="3" y="3" width="94" height="4" fill="#658478"/>')+'<text text-anchor="middle" x="50" y="'+labelY+'" class="field-label" font-size="'+size+'">'+label.map((l,i)=>'<tspan x="50" dy="'+(i?11:0)+'">'+esc(l)+'</tspan>').join('')+'</text>'+(landmark?'<g transform="translate(15 '+artY+') scale(.5)" pointer-events="none">'+root.CityLandmarks.model(f.id)+'</g>':'<g transform="translate(50 '+(artY+18)+')">'+A.icon(f,.74)+'</g>')+'<rect x="1" y="85" width="98" height="13" fill="#faf4e4" opacity=".95"/><text class="tile-value field-price" x="50" y="96" text-anchor="middle" font-size="13">'+(f.price?fmt(f.price):'')+'</text><g class="tile-marks" pointer-events="none"></g></g>';
 }
 function mount(target,preview){
  const prefix=preview?'q-preview':'q-board';
@@ -45,12 +45,12 @@ function render(target,s,preview=false){
  for(const f of s?D.boardFor(s):D.zurichBoard){
   const tile=target.querySelector('[data-field="'+f.id+'"]'),q=s?.properties[f.id],owner=q?.owner?E.player(s,q.owner):null;
   tile.classList.toggle('current',!!current&&current.pos===f.id);
-  tile.classList.toggle('mortgaged',!!q?.mortgaged);
+  tile.classList.toggle('mortgaged',!!q?.mortgaged);tile.classList.toggle('owned',!!owner);
   const value=f.price?fmt(f.price):f.type==='tax'?fmt(s?.settings.tax??E.defaults.tax):f.type==='tax2'?fmt(s?.settings.tax2??E.defaults.tax2):f.type==='park'&&s?.settings.park?fmt(s.pot):'';
   tile.querySelector('.tile-value').textContent=value;
   const key=[owner?.id||'',q?.buildings||0,q?.mortgaged||false].join('/');
   if(tile.dataset.mark!==key){
-   let markup=owner?'<rect x="5" y="87" width="12" height="10" rx="2" fill="'+color(owner)+'" stroke="#304a44" stroke-width="1"/><path d="M8 92h6" stroke="#fff" stroke-width="1.4"/>':'';
+   let markup=owner?'<rect class="owner-stripe" x="2" y="16" width="5" height="69" rx="1" fill="'+color(owner)+'"/><rect x="5" y="87" width="12" height="10" rx="2" fill="'+color(owner)+'" stroke="#304a44" stroke-width="1"/><path d="M8 92h6" stroke="#fff" stroke-width="1.4"/>':'';
    if(q?.mortgaged)markup+='<g transform="translate(86 92)"><rect x="-7" y="-5" width="14" height="11" rx="2" fill="#974c49"/><path d="M-4-5v-3a4 4 0 0 1 8 0v3" fill="none" stroke="#974c49" stroke-width="2"/><circle cy="0" r="1.3" fill="#fff"/></g>';
    if(q?.buildings===5)markup+='<g class="building-mark" transform="translate(50 10) scale(.62)">'+A.house(true,'#b85350')+'</g>';
    else for(let i=0;i<(q?.buildings||0);i++)markup+='<g class="building-mark" transform="translate('+(17+i*22)+' 10) scale(.53)">'+A.house(false,'#35866b')+'</g>';
