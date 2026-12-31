@@ -25,8 +25,8 @@ function piecePositions(s,override={}){
  for(const [pos,list] of byField){
   const [cx,cy]=center(pos),f=D.board[pos],isStreet=f.type==='street';
   // Keep text and price visible. Crowded fields use a compact second row.
-  const n=list.length,cols=Math.min(3,n),step=29,baseY=n>3?56:69;
-  list.forEach((p,i)=>{const row=Math.floor(i/cols),count=Math.min(cols,n-row*cols);map[p.id]={x:cx+(i%cols-(count-1)/2)*step,y:cy-50+baseY+row*21,scale:n>3?.48:n>1?.67:.95,pos};});
+  const n=list.length,cols=Math.min(3,n),step=30,baseY=n>3?57:72;
+  list.forEach((p,i)=>{const row=Math.floor(i/cols),count=Math.min(cols,n-row*cols);map[p.id]={x:cx+(i%cols-(count-1)/2)*step,y:cy-50+baseY+row*23,scale:n>3?.64:n>1?.83:1.13,pos};});
  }
  return map;
 }
@@ -64,13 +64,13 @@ function render(target,s,preview=false){
  for(const p of s.players.filter(p=>!p.out)){
   let node=layer.querySelector('[data-token="'+p.id+'"]');
   if(!node){
-   layer.insertAdjacentHTML('beforeend','<g class="token-piece" data-token="'+p.id+'"><ellipse class="piece-shadow" cy="9" rx="11" ry="4" fill="#16392e" opacity=".29"/><g class="piece-body"><g class="piece-hop"><ellipse class="active-ring" cy="13" rx="20" ry="9" fill="none" stroke="#b18535" stroke-width="3"/>'+'<g class="piece-silhouette">'+A.token(p.token,color(p))+'</g>'+'</g></g></g>');
+   layer.insertAdjacentHTML('beforeend','<g class="token-piece" data-token="'+p.id+'" data-model-id="'+esc(p.token)+'" data-model-color="'+esc(color(p))+'"><ellipse class="piece-shadow" cy="4" rx="22" ry="9" fill="#16392e" opacity=".29"/><g class="piece-body"><g class="piece-hop"><ellipse class="active-ring" cy="1" rx="24" ry="13" fill="none" stroke="#b18535" stroke-width="3"/><g class="piece-silhouette"><g class="piece-flat" transform="translate(0 -11)">'+A.token(p.token,color(p))+'</g><image class="piece-model" x="-36" y="-55.44" width="72" height="72" display="none" /></g></g></g></g>');
    node=layer.lastElementChild;
   }
   node.classList.toggle('active-piece',p.id===current.id);
  }
  applyPositions(target,s);
- if(!preview)root.City3D?.update(s);
+ if(!preview)root.City3D?.update(s);else root.CityTokens?.paintBoard(target,null);
 }
 root.CityBoard={coord,center,render,applyPositions,piecePositions};
 })(window);

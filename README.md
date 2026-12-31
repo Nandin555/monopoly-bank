@@ -119,3 +119,22 @@ Die früheren Modelle bleiben als Archiv im Repository, werden aber nicht
 mehr durch das Spiel geladen. Spielregeln, lokale Speicherstände, Bank und
 Online-Protokoll bleiben unverändert. Der Browser-Test prüft auch Geräte ohne
 WebGL sowie die sichtbaren 2D-Marken und die getrennten CSS-3D-Würfel.
+
+## QUARTIER 8 – Original 3D-Spielfiguren
+
+Alle 14 vorhandenen Figuren (acht ursprüngliche Symbole und sechs Tiere)
+haben jetzt eigenständige, echte 3D-Dreiecksnetze mit modellierten Formen,
+farbigen Sockeln, Beleuchtung, Normalen und Tiefenberechnung.
+`city/ui/token-models.js` definiert die Geometrie; `token-renderer.js`
+projiziert sie bei Kameraänderungen mit einem Software-Z-Puffer und
+zwischenspeichert die kleinen Renderings. Figurenporträts verwenden dieselben
+Modelle. Kein externer Grafikdienst oder WebGL erforderlich; eine flache
+Vektor-Ersatzfigur bleibt bei fehlendem Canvas-2D verfügbar. Die übrige
+v7-Darstellung (3D-Brett und Würfel, 2D-Stadt, Häuser, Karten und UI) und
+sämtliche Spielregeln, IDs, Datenbank- und Speicherformate bleiben unverändert.
+
+Die Kamera dreht auch die Miniaturen; ihre Projektion bleibt am tatsächlichen
+Spielstein verankert. Neue Ansichten werden bei Bedarf gestaffelt, nicht in
+einer dauerhaft laufenden Render-Schleife erzeugt. Tests:
+`node --test tests/city-token-models.test.cjs`, ergänzt durch die
+Chromium-/WebKit-Browserprüfungen bei normalen und sechs überlagerten Spielern.
