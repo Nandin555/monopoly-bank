@@ -6,11 +6,12 @@ function secret(){return Array.from(crypto.getRandomValues(new Uint8Array(32)),x
 class Client{
  constructor(update,status){
   this.update=update;this.status=status;this.saved=null;try{this.saved=JSON.parse(localStorage.getItem(KEY));}catch{}
-  this.session=this.saved?.session||secret();this.code=this.saved?.code||'';this.snapshot=null;this.timer=null;this.running=false;this.pending=false;this.epoch=0;this.polling=false;this.failures=0;
+  this.session=this.saved?.session||secret();this.code=this.saved?.code||'';this.snapshot=null;this.timer=null;this.running=false;this.pending=false;this.epoch=0;this.polling=false;this.failures=0;this.connected=false;
   const wake=()=>{if(this.running&&!document.hidden&&!this.pending){clearTimeout(this.timer);this.poll(this.epoch);}};
   window.addEventListener('online',wake);window.addEventListener('pageshow',wake);document.addEventListener('visibilitychange',wake);
-  window.addEventListener('offline',()=>{if(this.running)this.status(false,'Verbindung unterbrochen. Deine Partie bleibt gespeichert.');});
+  window.addEventListener('offline',()=>{if(this.running)this.notify(false,'Verbindung unterbrochen. Deine Partie bleibt gespeichert.');});
  }
+ notify(ok,message){this.connected=ok;this.status(ok,message);}
  persist(){try{localStorage.setItem(KEY,JSON.stringify({session:this.session,code:this.code}));}catch{}}
  async request(op,body={},epoch=this.epoch){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
@@ -27,28 +28,28 @@ class Client{
   this.stop();const epoch=this.epoch,prior=this.snapshot;this.snapshot=null;
   // Preserve the secret even if a JOIN response is interrupted.
   this.persist();
-  try{const s=await this.request(op,body,epoch);if(epoch!==this.epoch)return;this.receive(s);this.start();return s;}
+  try{const s=await this.request(op,body,epoch);if(epoch!==this.epoch)return;this.start();this.notify(true);this.receive(s);return s;}
   catch(e){if(epoch===this.epoch)this.snapshot=prior;throw e;}
  }
  async poll(epoch){
   if(!this.running||epoch!==this.epoch||this.polling||this.pending)return;
   this.polling=true;clearTimeout(this.timer);
-  try{const s=await this.request('SNAPSHOT',{},epoch);if(epoch===this.epoch){this.failures=0;this.receive(s);this.status(true);}}
-  catch(e){if(epoch===this.epoch){this.failures++;this.status(false,e.message);}}
+  try{const s=await this.request('SNAPSHOT',{},epoch);if(epoch===this.epoch){this.failures=0;this.notify(true);this.receive(s);}}
+  catch(e){if(epoch===this.epoch){this.failures++;this.notify(false,e.message);}}
   finally{this.polling=false;if(this.running)this.schedule();}
  }
  schedule(epoch=this.epoch){clearTimeout(this.timer);this.timer=setTimeout(()=>this.poll(epoch),document.hidden?5000:Math.min(10000,1600+this.failures*900));}
  start(){this.stop();this.running=true;this.failures=0;this.schedule();}
- stop(){this.running=false;this.epoch++;clearTimeout(this.timer);}
+ stop(){this.running=false;this.connected=false;this.epoch++;clearTimeout(this.timer);}
  reconnect(){if(this.running){this.failures=0;clearTimeout(this.timer);if(!this.pending&&!this.polling)this.poll(this.epoch);else this.schedule();}else if(this.code)return this.enter('SNAPSHOT',{});}
  async act(action){
-  if(this.pending||!this.snapshot)throw Error('Bitte warte auf die aktuelle Verbindung.');
+  if(this.pending||!this.snapshot||!this.connected||!navigator.onLine)throw Error('Bitte warte auf den Abgleich der Verbindung.');
   this.pending=true;const epoch=this.epoch,actionId=crypto.randomUUID(),revision=this.snapshot.revision;
-  try{let s;const body={action,actionId,revision};try{s=await this.request('ACTION',body,epoch);}catch(e){if(!e.server&&epoch===this.epoch)s=await this.request('ACTION',body,epoch);else throw e;}
+  try{let s;const body={action,actionId,revision};try{s=await this.request('ACTION',body,epoch);}catch(e){if(!e.server&&epoch===this.epoch&&navigator.onLine)s=await this.request('ACTION',body,epoch);else throw e;}
    if(epoch!==this.epoch)return;
    if(s.left){this.stop();this.snapshot=null;this.code='';try{localStorage.removeItem(KEY)}catch{};return s;}
-   this.receive(s);this.status(true);return s;
-  }catch(e){if(!e.server&&epoch===this.epoch)this.status(false,'Verbindung unterbrochen. Der Spielstand wird abgeglichen.');throw e;}
+   this.notify(true);this.receive(s);return s;
+  }catch(e){if(!e.server&&epoch===this.epoch)this.notify(false,'Verbindung unterbrochen. Der Spielstand wird abgeglichen.');throw e;}
   finally{this.pending=false;if(this.running)this.schedule();}
  }
 }
