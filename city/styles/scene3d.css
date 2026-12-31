@@ -44,7 +44,10 @@ button.ghost,button.secondary{border-radius:4px}.portfolio-item{border-radius:3p
 .figure-choice svg{width:48px;height:48px}
 @media(max-width:740px){.figure-picker button{min-height:74px}.figure-picker svg{width:56px;height:56px}}
 [data-ambience=evening] #scene3d{filter:brightness(.8)}
-.board-surface.is-3d .dice-stage.dice-outside{left:33%!important;top:41%!important;opacity:.92}
+/* A close-up of a piece must not be obscured by the off-board dice. */
+.board-surface.is-3d .dice-stage.dice-outside{left:65%!important;top:2%!important;opacity:.96}
+.board-surface.is-3d .dice-stage.dice-outside .dice-pair{transform:scale(.82)}
+.board-surface.is-3d .dice-stage.dice-outside .dice-label{margin-top:3px}
 .board-surface.is-3d .field-label{font-weight:850;letter-spacing:-.35px}
 .field-label,.field-price{paint-order:stroke;stroke:#fdf8e8;stroke-width:.65px;stroke-linejoin:round}
 .board-surface.is-3d .field-price{font-weight:800}

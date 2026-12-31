@@ -64,7 +64,7 @@ function setCamera(next,duration=240){
 }
 function reset(){followRestore=null;return setCamera({...Cam.HOME});}
 function zoomBy(delta){if(!isOn())return false;followRestore=null;return setCamera(Cam.zoomAt(pose,pose.zoom+delta));}
-function focusCurrent(){if(!isOn()||!game)return false;const p=root.CityEngine.current(game),f=root.CityBoard.coord(p.pos);followRestore=null;return setCamera({...pose,zoom:1.8,x:(f.x+.5)*100,z:(f.y+.5)*100},300);}
+function focusCurrent(){if(!isOn()||!game)return false;const p=root.CityEngine.current(game),f=root.CityBoard.coord(p.pos);followRestore=null;return setCamera({...pose,zoom:2.35,x:(f.x+.5)*100,z:(f.y+.5)*100},300);}
 function followField(id){
  if(!isOn()||!prefs.cinematic||motionReduced()||!Number.isInteger(id))return;
  const f=root.CityBoard.coord(id);if(!followRestore)followRestore={...pose};

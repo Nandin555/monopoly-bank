@@ -95,8 +95,22 @@ const assert=require('node:assert/strict'),playwright=require('playwright'),E=re
  assert.equal(await crowd.locator('#board .token-piece').evaluateAll(es=>new Set(es.map(e=>e.style.transform)).size),6);
  assert.ok(await crowd.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await crowd.screenshot({path:'/tmp/quartier-v8-six-mobile.png',fullPage:true});
- await crowd.locator('#cameraFocus').click();await crowd.screenshot({path:'/tmp/quartier-v8-six-zoom.png',fullPage:true});
+ await crowd.locator('#cameraFocus').click();
+ await crowd.waitForFunction(()=>document.querySelector('#diceStage').classList.contains('dice-outside'));
+ assert.ok(await crowd.evaluate(()=>{
+  const d=document.querySelector('#diceStage').getBoundingClientRect();
+  return Array.from(document.querySelectorAll('#board .piece-model')).every(e=>{
+   const a=e.getBoundingClientRect();return a.right<=d.left||a.left>=d.right||a.bottom<=d.top||a.top>=d.bottom;
+  });
+ }),'dice must not cover the focused figures');
+ await crowd.screenshot({path:'/tmp/quartier-v8-six-zoom.png',fullPage:true});
  await crowdContext.close();
+ const plain=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce'});
+ await plain.addInitScript(s=>{localStorage.setItem('quartier.digital.v1',JSON.stringify(s));HTMLCanvasElement.prototype.getContext=function(){return null;};},fixture);
+ const plainPage=await plain.newPage();await plainPage.goto(base);await plainPage.locator('#continueBtn').click();
+ assert.equal(await plainPage.locator('#board .token-piece[data-model="3d"]').count(),0);
+ assert.equal(await plainPage.locator('#board .piece-flat:visible').count(),3);
+ await plain.close();
  console.log('3D board, dice and original 3D miniatures, 2D buildings/cards, five viewports, camera, trade, six pieces, saved preferences, ledger and no-WebGL rendering passed.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
