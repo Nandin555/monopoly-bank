@@ -19,7 +19,7 @@ const raw=[
  c('Zürich entdecken','start'),s('Altstetten','copper',80),s('Hardbrücke','copper',90),c('Stadtpost','post'),t('Tram Zürich'),
  s('Werdinsel','harbor',110),s('Wollishofen','harbor',120),c('Stadtsteuer','tax'),s('Seebad Enge','harbor',135),c('Stadtleben','event'),
  c('Freies Parken','park'),s('Central','rose',145),t('Polybahn'),s('Kunsthaus Zürich','rose',160),u('Elektrizitätswerk'),s('Universität Zürich','rose',175),c('Stadtleben','event'),s('Lindenhof','amber',185),s('Bellevue','amber',195),s('ETH Zürich','amber',215),
- c('Kontrollstation','visit'),s('Grossmünster','red',225),s('Fraumünster','red',240),c('Stadtpost','post'),t('Seilbahn Rigiblick'),s('St. Peter','red',255),s('Opernhaus','sun',270),c('Quartierabgabe','tax2'),s('Paradeplatz','sun',280),s('Zürichsee','sun',295),
+ c('Gefängnis','visit'),s('Grossmünster','red',225),s('Fraumünster','red',240),c('Stadtpost','post'),t('Seilbahn Rigiblick'),s('St. Peter','red',255),s('Opernhaus','sun',270),c('Quartierabgabe','tax2'),s('Paradeplatz','sun',280),s('Zürichsee','sun',295),
  c('Zur Kontrolle','detain'),s('Landesmuseum','green',310),c('Stadtleben','event'),s('Bürkliplatz','green',325),u('Seewasserwerk'),s('Zürich HB','green',340),t('Stadtbus Zürich'),c('Stadtpost','post'),s('Bahnhofstrasse','blue',370),s('Prime Tower','blue',410)
 ];
 const makeBoard=entries=>entries.map((f,id)=>{
@@ -43,8 +43,8 @@ const event=[
  ['express','Expressverbindung','Nimm die nächste Verkehrslinie. Falls sie fremd ist, gilt die doppelte Gebühr.','nextTransit',0],
  ['energy','Energiewende','Besuche das nächste Versorgungswerk. Fremde Betreiber berechnen 12 × Augensumme.','nextUtility',0],
  ['back','Umleitung','Die Baustelle schickt dich zwei Felder zurück.','back',2],
- ['audit','Dokumentenprüfung','Gehe direkt zur Kontrollstation.','detain',0],
- ['permit','Sonderausweis','Diese Karte erlaubt dir, die Kontrollstation einmal kostenlos zu verlassen.','permit',0],
+ ['audit','Dokumentenprüfung','Gehe direkt zur Gefängnis.','detain',0],
+ ['permit','Sonderausweis','Diese Karte erlaubt dir, die Gefängnis einmal kostenlos zu verlassen.','permit',0],
  ['launch','Neuer Auftrag','Die Stadt zahlt dir 125 für ein Forschungsprojekt.','credit',125],
  ['sky','Aussichtsplattform','Reise zur Zürichsee.','move',29],
  ['grant','Architekturpreis','Du erhältst 65.','credit',65],
@@ -58,8 +58,8 @@ const post=[
  ['garden','Gartenwettbewerb','Du erhältst 55 für das schönste Quartier.','credit',55],
  ['library','Stadtbibliothek','Unterstütze die Bibliothek mit 30.','pay',30],
  ['refund','Rückerstattung','Du bekommst 90 zurück.','credit',90],
- ['pass','Besucherausweis','Eine kostenlose Freigabe an der Kontrollstation. Behalte die Karte.','permit',0],
- ['papers','Kontrolle','Deine Unterlagen fehlen. Gehe zur Kontrollstation.','detain',0],
+ ['pass','Besucherausweis','Eine kostenlose Freigabe an der Gefängnis. Behalte die Karte.','permit',0],
+ ['papers','Kontrolle','Deine Unterlagen fehlen. Gehe zur Gefängnis.','detain',0],
  ['market','Nachbarschaftsmarkt','Alle anderen aktiven Spieler zahlen dir je 15.','collectEach',15],
  ['roof','Quartierpflege','Zahle 12 je Haus und 48 je Hotel.','repair',12,48],
  ['work','Werkstatt','Du erhältst 75 für deinen Auftrag.','credit',75],
