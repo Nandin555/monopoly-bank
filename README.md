@@ -90,3 +90,10 @@ Online rooms use a separate Supabase Edge Function and service-only tables. Gues
 **Deployment:** apply the isolated SQL migration in `supabase/migrations/` and deploy `supabase/functions/quartier-online/` with JWT gateway verification disabled (the function validates its own guest session on every authenticated room operation). The server-only service-role secret is provided by Supabase; it is not in the frontend. Keep copied shared rules synchronized with browser files; the test suite checks this. The frontend is configured for the connected QUARTIER backend. Inactive rooms cannot be resumed after 30 days; automatic physical deletion and cross-device session recovery are not yet implemented.
 
 Tests: run `node --test tests/bank.test.cjs free-parking.test.cjs tests/city.test.cjs tests/city-graphics.test.cjs tests/city-online.test.cjs`. For a live smoke run, set `QUARTIER_TEST_URL` to the staging Edge Function endpoint and run `node tests/city-online-live.cjs` (creates a test room). Existing browser tests use Playwright.
+
+
+## QUARTIER 3D (v5)
+
+The original browser engine and online protocol are unchanged. A lightweight WebGL scene displays the twelve original GLB landmark and vehicle models, real geometry for player pieces and buildings, lighting and contact shadows, on a tilted interactive SVG tabletop. The field coordinates remain shared with the original accessible board. The **3D/2D** button remembers the view preference; unsupported or failed WebGL/model loading falls back to the existing board. No external graphics CDN or new server is required. Offline caching includes the model files. The renderer is intentionally a stylised tabletop, not a photogrammetric simulation of Zürich.
+
+Tests: `node --test tests/city-3d.test.cjs`; `node tests/city-3d-browser.cjs` with the development HTTP server at port 8765 and Playwright Chromium.
