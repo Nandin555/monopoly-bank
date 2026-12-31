@@ -3,7 +3,7 @@
 (function(root){
 'use strict';
 const SIZE=1100,CENTER=SIZE/2,TAU=Math.PI*2;
-const HOME=Object.freeze({yaw:-.105,tilt:37*Math.PI/180,zoom:1,x:CENTER,z:CENTER});
+const HOME=Object.freeze({yaw:-.065,tilt:28*Math.PI/180,zoom:1,x:CENTER,z:CENTER});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function normalize(p={}){
  const num=(key,def)=>Number.isFinite(p[key])?p[key]:def;

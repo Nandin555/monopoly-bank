@@ -1,4 +1,4 @@
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {test}=require('node:test'),assert=require('node:assert/strict');
 const C=require('../city/ui/camera.js'),G=require('../city/ui/scene3d.js'),D=require('../city/data.js'),E=require('../city/engine.js');
 global.CityData=D;global.CityBoard={coord:i=>i<11?{x:10-i,y:10}:i<21?{x:0,y:20-i}:i<31?{x:i-20,y:0}:{x:10,y:i-30}};
 test('camera projection agrees with SVG affine transform and invertible picking at every angle',()=>{
@@ -26,23 +26,35 @@ test('zoom anchors at a point, panning is reversible, and rotation takes the sho
  const mid=C.interpolate({...pose,yaw:3.1},{...pose,yaw:-3.1},.5);assert.ok(Math.abs(mid.yaw)>3.13);
  assert.equal(C.normalize({zoom:100,tilt:50,x:-30}).zoom,2.65);
 });
-test('all twelve Zürich GLBs decode to finite, distinct triangle meshes',()=>{
- const models=new Map();for(const [id] of G.assets){const b=fs.readFileSync(path.resolve(__dirname,'../city/art/models',id+'.glb')),m=G.decodeGLB(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));assert.ok(m.vertices.length>300);assert.equal(m.vertices.length%30,0);assert.ok(m.vertices.every(Number.isFinite));assert.ok(m.lo.every((v,i)=>v<m.hi[i]));models.set(id,m);}
- assert.equal(models.size,12);const geom=G.makeStatic(models);assert.ok(geom.geometry.length/30>20000);assert.ok(geom.geometry.every(Number.isFinite));assert.ok(geom.shadow.length>0);
- assert.throws(()=>G.decodeGLB(new ArrayBuffer(32)),/GLB/);
+test('only the board side faces are projected, exactly aligned with the printed surface',()=>{
+ for(let yaw=-Math.PI;yaw<Math.PI;yaw+=.2){
+  const pose={...C.HOME,yaw},faces=G.frameFaces(pose);
+  assert.ok(faces.length===3||faces.length===6);
+  for(const f of faces){
+   assert.equal(f.points.length,4);assert.ok(f.points.flat().every(Number.isFinite));
+   assert.equal(f.points[0][0],f.points[3][0]);assert.equal(f.points[1][0],f.points[2][0]);
+   assert.ok(f.points[3][1]>f.points[0][1]);assert.ok(f.points[2][1]>f.points[1][1]);
+  }
+  // The first layer starts on the exact, unextruded SVG plane.
+  const corners=[[0,0],[1100,0],[1100,1100],[0,1100]].map(([x,z])=>C.project(x,0,z,pose));
+  for(let i=0;i<faces.length;i+=3)for(const v of faces[i].points.slice(0,2))assert.ok(corners.some(q=>q.every((n,j)=>Math.abs(n-v[j])<1e-7)));
+ }
 });
-test('dynamic geometry represents exact owned buildings and visible players without changing the ledger',()=>{
- let s=E.newGame([{name:'A',token:'fox'},{name:'B',token:'boat'}],{economy:'zurich-v4'});s.properties[1].owner='p1';s.properties[2].owner='p1';s.properties[1].buildings=2;s.properties[2].buildings=5;
- const before=JSON.stringify(s),positions={p1:{x:1035,y:1060,scale:.7},p2:{x:1065,y:1060,scale:.7}};
- const g=G.makeDynamic(s,positions,'p1');assert.equal(g.pieceCount,2);assert.equal(g.buildingCount,3);assert.ok(g.geometry.length>0);assert.ok(g.geometry.every(Number.isFinite));assert.equal(JSON.stringify(s),before);
- s.players[1].out=true;assert.equal(G.makeDynamic(s,positions,'p1').pieceCount,1);
+test('board rim and all visible corners fit the viewport in overview',()=>{
+ for(let yaw=-Math.PI;yaw<Math.PI;yaw+=.08)for(const tilt of [.12,.25,.49,.65,.94]){
+  const faces=G.frameFaces({...C.HOME,yaw,tilt});
+  assert.ok(faces.every(f=>f.points.every(a=>a.every(v=>v>=0&&v<=1100))),yaw+' / '+tilt);
+ }
 });
-test('all available token shapes produce finite 3D meshes',()=>{
- for(const t of D.tokens){const s={players:[{id:'p1',token:t.id,out:false}],properties:{}};let g=G.makeDynamic(s,{p1:{x:100,y:100,scale:1}},'p1');assert.equal(g.pieceCount,1);assert.ok(g.geometry.length>500);assert.ok(g.geometry.every(Number.isFinite),t.id);}
+test('board is depth-projected but other game elements produce no 3D geometry',()=>{
+ const state=E.newGame([{name:'A',token:'fox'},{name:'B',token:'boat'}],{economy:'zurich-v4'}),before=JSON.stringify(state);
+ const markup=G.frameMarkup(C.HOME);
+ assert.match(markup,/<polygon points=/);assert.equal((markup.match(/<polygon/g)||[]).length,G.frameFaces(C.HOME).length);
+ assert.equal(G.makeDynamic,undefined);assert.equal(G.preview,undefined);assert.equal(G.decodeGLB,undefined);
+ assert.equal(JSON.stringify(state),before);
 });
-
-test('growing buildings keep authoritative count and interpolate height only',()=>{
- const s=E.newGame([{name:'A',token:'fox'},{name:'B',token:'boat'}],{economy:'zurich-v4'});s.properties[1].owner='p1';s.properties[1].buildings=2;
- const p={p1:{x:1035,y:1060,scale:.7},p2:{x:1065,y:1060,scale:.7}},before=JSON.stringify(s),normal=G.makeDynamic(s,p,'p1'),growth=G.makeDynamic(s,p,'p1',{1:{old:1,scale:.4}});
- assert.equal(normal.geometry.length,growth.geometry.length);assert.equal(growth.buildingCount,2);assert.notDeepEqual([...normal.geometry],[...growth.geometry]);assert.equal(before,JSON.stringify(s));
+test('the visible face switches around as the board is rotated',()=>{
+ const a=G.frameFaces({...C.HOME,yaw:0}),b=G.frameFaces({...C.HOME,yaw:Math.PI/2});
+ assert.equal(a.length,3);assert.equal(b.length,3);
+ assert.deepEqual(a[0].points.map(p=>p.map(n=>Math.round(n))).sort(),b[0].points.map(p=>p.map(n=>Math.round(n))).sort());
 });
