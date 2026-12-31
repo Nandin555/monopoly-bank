@@ -8,7 +8,7 @@ const splits={Elektrizitätswerk:['Elektrizitäts-','werk'],Himmelspromenade:['H
 function lines(name){return splits[name]|| (name.length>12&&name.includes(' ')?name.split(' '):[name]);}
 function color(p){return D.tokens.find(t=>t.id===p.token)?.color||'#8eaa9f';}
 function tile(f,preview){
- const pos=coord(f.id),corner=f.id%10===0,label=lines(f.name),size=Math.min(14.2,156/Math.max(...label.map(l=>l.length))),landmark=root.CityLandmarks?.available(f.id);
+ const pos=coord(f.id),corner=f.id%10===0,label=f.type==='visit'?['Gefängnis','Besuch / Haft']:f.type==='detain'?['Zum','Gefängnis']:lines(f.name),size=Math.min(14.2,156/Math.max(...label.map(l=>l.length))),landmark=root.CityLandmarks?.available(f.id);
  const labelY=f.color?26:23,artY=label.length>1?40:31;
  return '<g class="field" data-field="'+f.id+'" transform="translate('+pos.x*100+' '+pos.y*100+')" '+(preview?'':'tabindex="0" role="button" aria-label="'+esc(f.name+(f.price?', '+fmt(f.price):''))+'"')+'><title>'+esc(f.name)+'</title><rect class="tile-bg" x="1" y="1" width="98" height="98" fill="'+(corner?'#d4e1d4':'#faf4e4')+'" stroke="#7c8c80" stroke-width="1.5"/><path d="M3 97V3H97" fill="none" stroke="#fffdf2" stroke-width="1"/>'+(f.color?'<rect x="2" y="2" width="96" height="12" fill="'+f.color+'"/>':'<rect x="3" y="3" width="94" height="4" fill="#658478"/>')+'<text text-anchor="middle" x="50" y="'+labelY+'" class="field-label" font-size="'+size+'">'+label.map((l,i)=>'<tspan x="50" dy="'+(i?11:0)+'">'+esc(l)+'</tspan>').join('')+'</text>'+(landmark?'<g transform="translate(15 '+artY+') scale(.5)" pointer-events="none">'+root.CityLandmarks.model(f.id)+'</g>':'<g transform="translate(50 '+(artY+18)+')">'+A.icon(f,.74)+'</g>')+'<rect x="1" y="85" width="98" height="13" fill="#faf4e4" opacity=".95"/><text class="tile-value field-price" x="50" y="96" text-anchor="middle" font-size="13">'+(f.price?fmt(f.price):'')+'</text><g class="tile-marks" pointer-events="none"></g></g>';
 }
@@ -26,7 +26,7 @@ function piecePositions(s,override={}){
   const [cx,cy]=center(pos),f=D.board[pos],isStreet=f.type==='street';
   // Keep text and price visible. Crowded fields use a compact second row.
   const n=list.length,cols=Math.min(3,n),step=30,baseY=n>3?57:72;
-  list.forEach((p,i)=>{const row=Math.floor(i/cols),count=Math.min(cols,n-row*cols);map[p.id]={x:cx+(i%cols-(count-1)/2)*step,y:cy-50+baseY+row*23,scale:n>3?.64:n>1?.83:1.13,pos};});
+  list.forEach((p,i)=>{const row=Math.floor(i/cols),count=Math.min(cols,n-row*cols);let x=cx+(i%cols-(count-1)/2)*step,y=cy-50+baseY+row*23,scale=n>3?.64:n>1?.83:1.13;if(pos===20){const held=list.filter(q=>q.detained),visitors=list.filter(q=>!q.detained),group=p.detained?held:visitors,j=group.indexOf(p),k=group.length;x=cx+(j-(k-1)/2)*Math.min(18,55/Math.max(1,k-1));y=cy+(p.detained?1:31);scale=k>2?.57:.72;}map[p.id]={x,y,scale,pos};});
  }
  return map;
 }
