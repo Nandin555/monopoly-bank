@@ -36,7 +36,13 @@ button.ghost,button.secondary{border-radius:4px}.portfolio-item{border-radius:3p
 .board-surface.is-3d #board{position:absolute;inset:0;transform-origin:center center;box-shadow:0 26px 30px -22px #071613a8;background:#a9b49c;z-index:1}
 .board-surface.is-3d .dice-stage{z-index:4;top:41%;height:18%;pointer-events:none}
 .board-surface.is-3d .board-pieces,.board-surface.is-3d .building-mark{opacity:1}
-.board-surface.is-3d.camera-reversed .piece-silhouette{transform:rotate(180deg);transform-origin:center;transform-box:fill-box}
+/* The miniature renderer rotates in 3D and compensates for the board plane. */
+.piece-silhouette{filter:none}
+.piece-model{pointer-events:none}
+.figure-picker button{min-height:94px}
+.figure-picker svg{width:76px;height:76px;max-width:100%}
+.figure-choice svg{width:48px;height:48px}
+@media(max-width:740px){.figure-picker button{min-height:74px}.figure-picker svg{width:56px;height:56px}}
 [data-ambience=evening] #scene3d{filter:brightness(.8)}
 .board-surface.is-3d .dice-stage.dice-outside{left:33%!important;top:41%!important;opacity:.92}
 .board-surface.is-3d .field-label{font-weight:850;letter-spacing:-.35px}
@@ -71,7 +77,7 @@ button.ghost,button.secondary{border-radius:4px}.portfolio-item{border-radius:3p
 }
 @media(max-width:420px){.player-panel #players{grid-template-columns:repeat(var(--compact-count,3),minmax(0,1fr))}.player-meta{gap:3px}.player-name{font-size:11px}.player-top{gap:4px}.player-token{width:23px;height:23px}.board-tools button{flex:1}.trade-summary{padding:9px}}
 @media(max-height:540px) and (orientation:landscape){.game-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,36vw);padding:5px;gap:7px}.player-panel{grid-column:1/-1;display:grid;grid-template-columns:1fr auto}.player-panel #players{grid-template-columns:repeat(var(--player-count,3),minmax(0,1fr))}.player-card .balance{font-size:17px}.player-place{display:none}.player-panel .panel-title{display:flex}.board-top{min-height:34px}.board-top>span{flex:1 1 auto}.board-tools{width:auto}.board-tools button{min-height:35px}.board-viewport{width:min(100%,max(190px,calc(100dvh - 155px)))}.camera-tools button{min-height:40px}.action-panel{display:grid;grid-template-columns:1fr;max-height:calc(100dvh - 125px);overflow:auto}.board-panel,.player-panel,.action-panel{width:auto}}
-@media(prefers-reduced-motion:reduce){#view3dBtn,}
+
 
 /* Shortcuts put the next action within reach without duplicating its game logic. */
 #quickAction{display:none}

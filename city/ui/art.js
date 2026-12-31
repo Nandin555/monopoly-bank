@@ -21,7 +21,7 @@ const tokenShapes={
  tower:'<path d="M-10-16h5v5h3v-5h4v5h3v-5h5v8L7-4v15h5v6h-24v-6h5V-4l-3-4Z" fill="currentColor" stroke="#793a36" stroke-width="1.5"/><path d="M-10-16h5v5h3v-5h4v5h3v-5h5v3H-10Z" fill="#fff" opacity=".4"/><path d="M-3 2h6v10h-6z" fill="#553e3c"/>'
 };
 function token(id,color,bg=true){return '<g color="'+esc(color)+'">'+(bg?'<ellipse cy="18" rx="16" ry="5" fill="#203c32" opacity=".27"/><ellipse cy="14" rx="15" ry="5" fill="#172e33"/><ellipse cy="12" rx="15" ry="5" fill="currentColor" stroke="#233c3d" stroke-width="2"/><ellipse cy="10" rx="12" ry="3" fill="#fff" opacity=".35"/>':'')+tokenShapes[id]+'</g>';}
-function tokenSVG(id,color){return '<svg viewBox="-23 -24 46 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'+token(id,color)+'</svg>';}
+function tokenSVG(id,color){return '<svg viewBox="-23 -24 46 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'+(root.CityTokens?.picture(id,color)||token(id,color))+'</svg>';}
 function house(hotel=false,color='#327d61'){
  const w=hotel?30:22,h=hotel?24:15;
  return '<g><ellipse cx="2" cy="8" rx="'+(w*.63)+'" ry="5" fill="#284e40" opacity=".22"/><path d="M'+(-w/2)+' -3H'+w/2+'V'+h/2+'H'+(-w/2)+'Z" fill="#f3dfbb" stroke="#968f70" stroke-width=".8"/><path d="M'+w/2+' -3l5-5v'+(h/2+3)+'l-5 5Z" fill="#b7ac90"/><path d="M'+(-w/2-3)+' -3 0 -'+(hotel?16:12)+' '+(w/2+3)+' -3Z" fill="'+color+'" stroke="#294b43" stroke-width=".8"/><path d="M0 -'+(hotel?16:12)+' '+(w/2+8)+' -8 '+(w/2+3)+' -3Z" fill="#335b4d" opacity=".73"/><path d="M-9 0h5v5h-5z M4 0h5v5H4z" fill="#89a5a3"/><path d="M-2 2h4v'+(h/2-2)+'h-4z" fill="#72563c"/>'+(hotel?'<path d="M-10 7h5v4h-5z M5 7h5v4H5z" fill="#89a5a3"/>':'')+'</g>';

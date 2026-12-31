@@ -12,8 +12,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/bank.test.cjs free-parking.test.cjs tests/city.test.cjs tests/city-graphics.test.cjs tests/city-online.test.cjs tests/city-v4.test.cjs tests/city-3d.test.cjs
-      - run: node --check app.js && node --check tests/browser.cjs && node --check city/app.js && node --check city/engine.js && node --check city/ui/scene3d.js && node --check city/ui/camera.js && node --check city/online/client.js
+      - run: node --test tests/bank.test.cjs free-parking.test.cjs tests/city.test.cjs tests/city-graphics.test.cjs tests/city-online.test.cjs tests/city-v4.test.cjs tests/city-3d.test.cjs tests/city-token-models.test.cjs
+      - run: node --check app.js && node --check tests/browser.cjs && node --check city/app.js && node --check city/engine.js && node --check city/ui/scene3d.js && node --check city/ui/camera.js && node --check city/ui/token-models.js && node --check city/ui/token-renderer.js && node --check city/online/client.js
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10
