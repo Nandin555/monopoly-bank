@@ -41,6 +41,7 @@ function applyPositions(target,s,override={}){
 }
 function render(target,s,preview=false){
  if(!target.querySelector('.board-fields'))mount(target,preview);
+ root.CityCardDecks?.render(target,s);
  const current=s?E.current(s):null;
  for(const f of s?D.boardFor(s):D.zurichBoard){
   const tile=target.querySelector('[data-field="'+f.id+'"]'),q=s?.properties[f.id],owner=q?.owner?E.player(s,q.owner):null;
