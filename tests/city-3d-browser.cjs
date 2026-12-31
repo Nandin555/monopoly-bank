@@ -41,6 +41,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),E=re
  for(const [width,height] of [[1440,900],[1280,720],[1024,768],[768,1024],[390,844]]){
   await page.setViewportSize({width,height});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'3D page overflows '+width);
+  if(width===390||width===768){const qa=page.locator('#quickAction');assert.ok(await qa.isVisible());assert.equal(await qa.innerText(),'Würfeln');assert.ok((await qa.boundingBox()).y+44<height,'quick action must appear in the initial viewport');}
   const field=page.locator('#board [data-field="1"]');await field.tap();assert.ok(await page.locator('dialog[data-view=property]').isVisible());assert.match(await page.locator('#modal h2').innerText(),/Altstetten/);
   await page.locator('#modal [data-close]').click();await page.screenshot({path:'/tmp/quartier-v6-3d-'+width+'.png',fullPage:true});
  }
@@ -63,6 +64,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),E=re
  await fallback.addInitScript(s=>{localStorage.setItem('quartier.digital.v1',JSON.stringify(s));const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return /^webgl/.test(type)?null:original.call(this,type,...args);};},fixture);
  const p=await fallback.newPage();await p.goto(base);await p.locator('#continueBtn').click();await p.waitForFunction(()=>document.querySelector('#boardSurface').dataset.webgl==='fallback');
  assert.equal(await p.locator('#scene3d').isVisible(),false);await p.locator('#board [data-field="1"]').click();assert.ok(await p.locator('dialog[data-view=property]').isVisible());
+ await p.locator('#modal [data-close]').click();await p.setViewportSize({width:390,height:844});await p.locator('#quickAction').click();await p.waitForFunction(()=>JSON.parse(localStorage.getItem('quartier.digital.v1')).revision===1);
  await fallback.close();console.log('3D: GLBs, five viewports, rotated field picking, camera pan/orbit/zoom/tilt, live model preview, trade summary, day/evening and quality, building, saved preferences, unchanged ledger and no-WebGL fallback passed.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

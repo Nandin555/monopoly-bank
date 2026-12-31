@@ -325,11 +325,21 @@ function preview(id,container){
    previewScene={canvas,gpu:renderer(canvas),yaw:-.4};
   }
   const pv=previewScene,out=[],sh=[];
-  flatShadow(sh,550,625,285,170,.21);place(out,m,550,625,770,490);
+  place(out,m,550,550,720,720);
+  const {lo,hi}=m,scale=Math.min(720/Math.max(hi[0]-lo[0],hi[2]-lo[2],.001),720/Math.max(hi[1]-lo[1],.001));
+  flatShadow(sh,550,550,(hi[0]-lo[0])*scale*.54+20,(hi[2]-lo[2])*scale*.54+20,.18);
   pv.gpu.upload(0,new Float32Array(sh));pv.gpu.upload(1,new Float32Array(out));pv.yaw=-.4;
   container.className='property-model-preview';container.replaceChildren(pv.canvas);
   const controls=document.createElement('div');controls.className='preview-controls';
-  const render=()=>{pv.gpu.render({...Cam.HOME,yaw:pv.yaw,tilt:.35,zoom:1.29,x:550,z:510},'day');pv.canvas.dataset.model=name;pv.canvas.dataset.yaw=pv.yaw.toFixed(3);};
+  const render=()=>{
+   // Fit the actual projected model (including its base), not the whole board.
+   // A steeper viewing angle reveals tall façades without distorting proportions.
+   let pose={...Cam.HOME,yaw:pv.yaw,tilt:.88};
+   const bounds=p=>{let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;for(let i=0;i<out.length;i+=10){const [x,y]=project(out[i],out[i+1],out[i+2],p);l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);}return {l,r,t,b};};
+   let b=bounds(pose);pose=Cam.normalize({...pose,zoom:Math.min(2.65,820/Math.max(b.r-b.l,b.b-b.t))});
+   b=bounds(pose);pose=Cam.pan(pose,550-(b.l+b.r)/2,550-(b.t+b.b)/2);
+   pv.gpu.render(pose,'day');pv.canvas.dataset.model=name;pv.canvas.dataset.yaw=pv.yaw.toFixed(3);
+  };
   for(const [dir,label] of [[-1,'Links drehen'],[1,'Rechts drehen']]){const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent=label;btn.addEventListener('click',()=>{pv.yaw+=dir*Math.PI/6;render();});controls.append(btn);}
   container.append(controls);render();return true;
  }catch(e){console.warn('Modellvorschau:',e.message);return false;}

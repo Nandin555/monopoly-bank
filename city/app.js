@@ -68,6 +68,10 @@ function actionView(){
  }
  const managing=['roll','end','debt'].includes(phase)&&canAct();
  $('actions').innerHTML='<div class="action-card"><div class="badge">'+(phase==='finished'?'Spiel beendet':phase==='debt'?'Schuldenverwaltung':phase==='auction'?'Auktion':esc(p.name)+' · Runde '+state.round)+'</div><h2>'+esc(title)+'</h2><p>'+esc(text)+'</p>'+body+(managing?'<button class="ghost" data-trade>Handel</button><button class="ghost" data-transfer>Geld senden</button>':'')+(onlineMode?'<div class="online-status">'+(onlineConnected?'Online · '+(canAct()?'Du entscheidest':'Wartet auf '+esc(who(decisionId()))):'Verbindung unterbrochen – wird wiederhergestellt')+'</div>'+(!onlineConnected?'<button class="secondary" data-reconnect>Erneut verbinden</button>':'')+'<button class="secondary" data-online-offers>Handelsangebote ('+onlineSnapshot.offers.filter(o=>o.status==='open').length+')</button>':'')+'</div>';
+ const quick=$('quickAction'),primary=$('actions').querySelector('.cta');
+ quick.hidden=!primary;quick.disabled=!primary||busy||(['roll','end'].includes(phase)&&primary.disabled);
+ quick.textContent=({buy:'Kauf ansehen',card:'Karte ansehen',auction:'Auktion öffnen',debt:'Zahlung ansehen',finished:'Ergebnis ansehen'})[phase]||primary?.textContent||'';
+ if(['roll','end'].includes(phase)&&primary?.disabled)quick.textContent='Warten …';
  const manager=E.player(state,inspected)||(onlineMode?E.player(state,ownId()):(phase==='finished'?p:E.actor(state)));
  const properties=E.own(state,manager);
  const builder=E.player(state,managerId()),streets=builder?E.own(state,builder).filter(f=>f.type==='street'):[];
@@ -76,6 +80,13 @@ function actionView(){
  $('portfolio').innerHTML='<div class="panel-title"><h3>'+esc(manager.name)+' · Besitz</h3><span class="mini">'+properties.length+'</span>'+(onlineMode&&manager.id!==ownId()?'<button class="text-btn" data-inspect="'+ownId()+'">Mein Besitz</button>':'')+'</div><div class="portfolio-list">'+(properties.length?properties.map(f=>{const prop=state.properties[f.id];return '<button class="portfolio-item" data-property="'+f.id+'" style="--swatch:'+(f.color||'#8ca6a2')+'"><i></i><b>'+esc(f.name)+'</b><span>'+(prop.mortgaged?'Hypothek':prop.buildings===5?'Hotel':prop.buildings?prop.buildings+' Häuser':'Miete '+fmt(E.rent(state,f.id)))+'</span></button>';}).join(''):'<span class="muted">Noch keine Grundstücke.</span>')+'</div><p class="tiny">Bankbestand: '+state.houses+' Häuser · '+state.hotels+' Hotels · '+manager.permits.length+' Freigabekarte(n)</p>';
  $('recent').innerHTML=historyHTML(state.history.slice(0,4));
 }
+$('quickAction').addEventListener('click',()=>{
+ if(!state||busy)return;
+ const primary=$('actions').querySelector('.cta');
+ if(!primary)return;
+ if(['roll','end'].includes(state.phase)){if(!primary.disabled)primary.click();}
+ else $('actions').scrollIntoView({block:'start',behavior:reduce()?'instant':'smooth'});
+});
 function render(){if(!state)return;renderWelcome();if(!shown)return;renderPlayers();renderBoard(state);drawDice(state.dice);$('diceLabel').textContent=state.revision?'Wurf '+state.dice.join(' + ')+' = '+state.dice.reduce((a,b)=>a+b,0)+(state.extra?' · Pasch!':''):'Bereit zum Würfeln';actionView();}
 function buildDialog(){
  const p=E.player(state,managerId());if(!p)return;
@@ -163,7 +174,7 @@ async function present(next,a){
  // Commit exactly once before presentation. Never render next-phase actions while moving.
  const keepModal=before==='build'||onlineMode&&['trade','offers','settings','leave','rules','history','field','fields','property'].includes(before)&&a.remote;
  if($('modal').open&&!keepModal)closeModal();
- $('game').setAttribute('aria-busy','true');
+ $('game').setAttribute('aria-busy','true');$('quickAction').disabled=true;$('quickAction').textContent='Bitte warten …';
  document.querySelectorAll('#actions button,#portfolio button,#players button,#buildBtn,dialog[data-view=build] [data-act]').forEach(b=>b.disabled=true);
  const c=new Motion.AnimationController({...prefs,speed:reduce()?'off':prefs.speed},next.revision);activeController=c;
  if(c.enabled){$('actions').innerHTML='<div class="action-card progress-card" role="status"><div class="progress-indicator"></div><h2 id="motionTitle">'+(a.type==='ROLL'?'Würfelt …':'Aktion wird ausgeführt …')+'</h2><p>Der Spielstand ist gespeichert.</p></div>';}
