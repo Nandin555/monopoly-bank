@@ -36,6 +36,7 @@ function applyPositions(target,s,override={}){
   const node=target.querySelector('[data-token="'+p.id+'"]');const q=positions[p.id];if(!node||!q)continue;
   node.style.transform='translate('+q.x+'px,'+q.y+'px)';node.querySelector('.piece-body').setAttribute('transform','scale('+q.scale+')');node.dataset.position=String(q.pos);
  }
+ if(target.id==='board')root.City3D?.invalidate();
  return positions;
 }
 function render(target,s,preview=false){
@@ -69,6 +70,7 @@ function render(target,s,preview=false){
   node.classList.toggle('active-piece',p.id===current.id);
  }
  applyPositions(target,s);
+ if(!preview)root.City3D?.update(s);
 }
 root.CityBoard={coord,center,render,applyPositions,piecePositions};
 })(window);
